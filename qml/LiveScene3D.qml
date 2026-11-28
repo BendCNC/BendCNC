@@ -483,10 +483,39 @@ Item {
 
     // Finger glide: only during a sequence transfer (and until its motion
     // ends), so the retracted end pose travels to the next bend's station.
+    // The end pose of the finished bend is captured in machine coordinates
+    // (Z + machineOffsetZ: scene Z shifts with the table) and held while the
+    // part exits/loads; on entry it interpolates to the live target, so
+    // intermediate re-placements/clamps never restart or bend the path.
     property int fingerGlideMs: 700
-    readonly property bool fingerGlide: transitionPhase !== 0 || fingerGlideHold.running
-    onTransitionPhaseChanged: if (transitionPhase === 0) fingerGlideHold.restart()
-    Timer { id: fingerGlideHold; interval: root.fingerGlideMs + 100 }
+    property bool fingerGlide: false
+    property real fingerGlideT: 1
+    property vector3d fingerFrom1: Qt.vector3d(0, 0, 0)
+    property vector3d fingerFrom2: Qt.vector3d(0, 0, 0)
+    function glideLerp(a, b) { return a + (b - a) * fingerGlideT }
+    function startFingerGlide() {
+        fingerGlideAnim.stop()
+        fingerFrom1 = Qt.vector3d(fingerNode.x, fingerNode.y, fingerNode.z + machineOffsetZ)
+        fingerFrom2 = fingerNode2.visible
+                ? Qt.vector3d(fingerNode2.x, fingerNode2.y, fingerNode2.z + machineOffsetZ)
+                : fingerFrom1
+        fingerGlideT = 0
+        fingerGlide = true
+    }
+    onTransitionPhaseChanged: {
+        if (!fingerGlide)
+            return
+        if (transitionPhase === 3)
+            fingerGlideAnim.restart()
+        else if (transitionPhase === 0 && !fingerGlideAnim.running)
+            fingerGlide = false   // aborted
+    }
+    NumberAnimation {
+        id: fingerGlideAnim
+        target: root; property: "fingerGlideT"; from: 0; to: 1
+        duration: root.fingerGlideMs; easing.type: Easing.InOutQuad
+        onFinished: root.fingerGlide = false
+    }
     Connections {
         target: root.canvas
         function onRunRenderFrameChanged() { root.syncFrame() }
@@ -496,6 +525,7 @@ Item {
             if (!root.canvas.simulatedFullSequence)
                 return
             partGeom.captureTransitionStart()
+            root.startFingerGlide()
             root.transitionFromBend = root.canvas.selectedBendIndex
             root.transitionElapsed = 0
             root.transitionPhase = 1
@@ -1048,10 +1078,9 @@ Item {
         Node {
             id: fingerView
             visible: fingerNode.visible
-            x: fingerNode.x; y: fingerNode.y; z: fingerNode.z
-            Behavior on x { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
-            Behavior on y { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
-            Behavior on z { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
+            x: root.fingerGlide ? root.glideLerp(root.fingerFrom1.x, fingerNode.x) : fingerNode.x
+            y: root.fingerGlide ? root.glideLerp(root.fingerFrom1.y, fingerNode.y) : fingerNode.y
+            z: root.fingerGlide ? root.glideLerp(root.fingerFrom1.z, fingerNode.z + root.machineOffsetZ) - root.machineOffsetZ : fingerNode.z
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
             Model { id: fingerModel; visible: !root.fingerUsesMesh; geometry: LiveProfileSolid { id: fingerGeom } materials: [vertexMaterial] }
             Model { visible: root.fingerUsesMesh; geometry: LiveTriangleMesh { id: fingerMeshLeft } materials: [vertexMaterial] }
@@ -1061,10 +1090,9 @@ Item {
         Node {
             id: fingerView2
             visible: fingerNode2.visible
-            x: fingerNode2.x; y: fingerNode2.y; z: fingerNode2.z
-            Behavior on x { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
-            Behavior on y { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
-            Behavior on z { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
+            x: root.fingerGlide ? root.glideLerp(root.fingerFrom2.x, fingerNode2.x) : fingerNode2.x
+            y: root.fingerGlide ? root.glideLerp(root.fingerFrom2.y, fingerNode2.y) : fingerNode2.y
+            z: root.fingerGlide ? root.glideLerp(root.fingerFrom2.z, fingerNode2.z + root.machineOffsetZ) - root.machineOffsetZ : fingerNode2.z
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
             Model { visible: !root.fingerUsesMesh; geometry: fingerGeom; materials: [vertexMaterial] }
             Model { visible: root.fingerUsesMesh; geometry: LiveTriangleMesh { id: fingerMeshRight } materials: [vertexMaterial] }
