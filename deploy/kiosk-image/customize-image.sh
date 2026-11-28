@@ -317,7 +317,7 @@ Match User cnc
     PasswordAuthentication yes
     KbdInteractiveAuthentication yes
 EOF
-    echo 'cnc:1234' | chpasswd -R "$ROOT_MNT"
+    usermod -R "$ROOT_MNT" -p "$(openssl passwd -6 1234)" cnc
     chage -R "$ROOT_MNT" -d "$(date +%Y-%m-%d)" -M 99999 cnc
     ln -sf /lib/systemd/system/ssh.service "$ROOT_MNT/etc/systemd/system/multi-user.target.wants/ssh.service"
     rm -f "$ROOT_MNT/etc/ssh/sshd_config.d/50-bendcnc-import.conf"
