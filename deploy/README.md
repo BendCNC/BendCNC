@@ -27,6 +27,7 @@ docker run --rm --privileged -v /dev:/dev -v "$PWD":/w ubuntu:22.04 \
 Flash `BendCNC-OrangePi3B.img` with balenaEtcher or `dd`.
 
 First boot: hostname `bendcnc` (`bendcnc.local` via mDNS), SSH enabled,
-user `cnc` / password `bendcnc` — **expired, must be changed at first login**.
+user `cnc` / password `1234` (`ssh cnc@bendcnc.local`; append your public key to
+`~/.ssh/authorized_keys` for key login).
 Root is locked. SSH host keys are generated on first boot; `/data` grows to fill the SD.
 The root filesystem is read-only (overlayroot tmpfs); persistent state lives in `/data`.
