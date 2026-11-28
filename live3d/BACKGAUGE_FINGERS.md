@@ -29,3 +29,7 @@ a live binding to the table bounds made the whole scene jump and come back.
   bend the path smoothly instead of restarting it.
 - `fingerNode/fingerNode2` remain the logical (computed) placement; outside the glide
   the views follow them directly, so live RUN motion is unfiltered.
+
+## Part entry continuity
+The mesh transition (`transitionAt`) does not include the part seat (`partModel.x/y`) nor the table-centre change. At the first entry frame `transSeatCorr` = old world placement - new one (seat rotated by the entry rotation, plus `tableCentreIn` delta); it is added to `partTransitionNode` and faded out with smoothstep over the entry, so there is no jump.
+

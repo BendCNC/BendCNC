@@ -512,6 +512,8 @@ Item {
         fingerGlide = true
     }
     onTransitionPhaseChanged: {
+        if (transitionPhase !== 3)
+            transSeatCorrSet = false
         if (!fingerGlide)
             return
         if (transitionPhase === 3)
@@ -534,6 +536,9 @@ Item {
             if (!root.canvas.simulatedFullSequence)
                 return
             partGeom.captureTransitionStart()
+            root.transFromSeat = Qt.vector3d(partModel.x, partModel.y, 0)
+            root.transFromCentre = root.tableCentreIn
+            root.transSeatCorr = Qt.vector3d(0, 0, 0)
             root.startFingerGlide()
             root.transitionFromBend = root.canvas.selectedBendIndex
             root.transitionElapsed = 0
@@ -600,6 +605,10 @@ Item {
         }
     }
     property real transitionElapsed: 0
+    property vector3d transFromSeat: Qt.vector3d(0, 0, 0)
+    property real transFromCentre: 0
+    property vector3d transSeatCorr: Qt.vector3d(0, 0, 0)
+    property bool transSeatCorrSet: false
     property real loadingElapsed: 0
     function abortTransition(reason) {
         console.warn("[live3d] transition aborted: " + reason)
@@ -635,7 +644,19 @@ Item {
         var duration = transitionPhase === 1 ? total * 0.3 : total * 0.7
         var t = Math.min(1, transitionElapsed / duration)
         var pose = transitionPhase === 1 ? partGeom.exitAt(t) : partGeom.transitionAt(t)
-        partTransitionNode.position = pose.position
+        if (transitionPhase === 3 && !transSeatCorrSet) {
+            // The new bend changes the part seat (shift/lift) and the machine
+            // frame (table centre) at once; the mesh transition does not see
+            // either, so the part jumped on entry. Start exactly at the old
+            // world placement and fade the difference out over the entry.
+            var seatNew = pose.rotation.times(Qt.vector3d(partModel.x, partModel.y, 0))
+            transSeatCorr = Qt.vector3d(transFromSeat.x - seatNew.x, transFromSeat.y - seatNew.y,
+                                        transFromSeat.z - seatNew.z + tableCentreIn - transFromCentre)
+            transSeatCorrSet = true
+        }
+        var k = transitionPhase === 3 ? 1 - t * t * (3 - 2 * t) : 0
+        partTransitionNode.position = transitionPhase === 3
+                ? pose.position.plus(transSeatCorr.times(k)) : pose.position
         partTransitionNode.rotation = pose.rotation
         if (fpsLog && (t >= 1 || lastLoggedT === 0 || Math.floor(t * 10) !== Math.floor(lastLoggedT * 10)))
             console.info("[live3d] " + Date.now() + " phase=" + transitionPhase + " t=" + t.toFixed(3)
