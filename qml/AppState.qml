@@ -395,6 +395,10 @@ QtObject {
         target: appState.machineControl
         ignoreUnknownSignals: true
 
+        function onEncoderReferenceShifted(result, offsetY1, offsetY2) {
+            appState.handleEncoderReferenceShifted(result, offsetY1, offsetY2)
+        }
+
         function onRamLevelOffsetReported(inches) {
             appState.ramLevelOffset = Number(inches)
             appState.log("MANUAL", "Press reports ram level offset Y2 " + Number(inches).toFixed(4) + " in")
@@ -1021,6 +1025,18 @@ QtObject {
     property bool manualMeasurementConvergenceEnabled: false
     // Same rule for Calibrate; off keeps the fixed sample count.
     property bool manualCalibrationConvergenceEnabled: false
+    // CALIBRATE WITHOUT HOME: Calibrate keeps the stored opening and instead
+    // re-references both encoders (firmware $Z=) so each ram reads the
+    // contact position its tooling + piece define. For presses whose HOME
+    // top is not repeatable (e.g. weak Y2 gas spring). Cleared by HOME.
+    property bool calibrationEncoderRereferenceEnabled: false
+    property var encoderRereferencePending: null   // {y1, y2, deadlineMs}
+    property Timer encoderRereferenceTimer: Timer {
+        interval: 250
+        repeat: true
+        running: appState.encoderRereferencePending !== null
+        onTriggered: appState.tryApplyEncoderRereference()
+    }
     // AUTO MEASURE ON CLAMP: the first bend of a run measures the sheet with the
     // contact profile at the minimum measuring tonnage (0.5 T; readings below
     // about 0.35 t are invalid) before the clamp, then runs with that thickness.
@@ -1594,6 +1610,7 @@ QtObject {
         desktopFrameDeflectionCompensationEnabled = model.desktopFrameDeflectionCompensationEnabled === true
         manualMeasurementConvergenceEnabled = model.manualMeasurementConvergenceEnabled === true
         manualCalibrationConvergenceEnabled = model.manualCalibrationConvergenceEnabled === true
+        calibrationEncoderRereferenceEnabled = model.calibrationEncoderRereferenceEnabled === true
         autoMeasureOnClampEnabled = model.autoMeasureOnClampEnabled === true
         if (isFinite(Number(model.autoMeasureReferenceBlockThickness)))
             autoMeasureReferenceBlockThickness = Math.max(0, Math.min(2,
@@ -2711,6 +2728,48 @@ QtObject {
         showPopup("LEVEL", "Level offset saved: " + next.toFixed(4) + " in. Run HOME to apply it.")
         return true
     }
+    function tryApplyEncoderRereference() {
+        const pending = encoderRereferencePending
+        if (!pending || !machineControl)
+            return false
+        const ready = machineControl.pressConnected === true
+            && String(machineControl.pressConnectionState || "") === "READY"
+            && String(machineControl.pressMachineState || "") === "IDLE"
+            && machineControl.pressOperationActive !== true
+            && machineControl.commandOperationActive !== true
+            && !manualMeasurementProcessActive
+        if (!ready) {
+            if (Date.now() >= pending.deadlineMs) {
+                encoderRereferencePending = null
+                showAlarm("ENCODER CORRECTION NOT APPLIED", "The press did not return to homed IDLE within 30 s. Calibrate again.")
+            }
+            return false
+        }
+        if (pending.sent === true)
+            return false
+        if (!machineControl.shiftEncoderReference(pending.y1, pending.y2)) {
+            encoderRereferencePending = null
+            showAlarm("ENCODER CORRECTION REJECTED", "The press must be connected and idle.")
+            return false
+        }
+        encoderRereferencePending = Object.assign({}, pending, { sent: true })
+        return true
+    }
+    function handleEncoderReferenceShifted(result, offsetY1, offsetY2) {
+        const pending = encoderRereferencePending
+        encoderRereferencePending = null
+        if (String(result) === "OK") {
+            log("MANUAL", "Encoders re-referenced" + (pending ? " by Y1 " + pending.y1.toFixed(4)
+                + " Y2 " + pending.y2.toFixed(4) : "") + " in; offsets since HOME Y1 "
+                + Number(offsetY1).toFixed(4) + " Y2 " + Number(offsetY2).toFixed(4) + " in")
+            if (!manualMeasurementVisible)
+                showPopup("CALIBRATION", "Encoders corrected from calibration. No HOME needed.", 1, "message", "CLOSE")
+            return
+        }
+        showAlarm("ENCODER CORRECTION REJECTED", result === "BUSY"
+            ? "The press must be homed and IDLE with no motion. Calibrate again."
+            : "The controller rejected the correction value.")
+    }
     function resetRamLevel() {
         if (!machineControl || !machineControl.setRamLevelOffset(0.0)) {
             showAlarm("LEVEL REJECTED", "The press must be connected and idle.")
@@ -3278,7 +3337,37 @@ QtObject {
         manualMeasurementAcceptedSamples = manualMeasurementQualifiedSamples
         manualMeasurementAcceptedDurationMs = Math.round(durationMs)
         if (manualMeasurementMode === "CALIBRATION") {
-            const dieTop = mean - manualKnownPieceThickness
+            var dieTop = mean - manualKnownPieceThickness
+            var rereference = null
+            if (calibrationEncoderRereferenceEnabled && !offlineSimulationEnabled) {
+                const currentOpening = authoritativeRamToTableOpening()
+                if (!manualCalibrationToolingValid || !(currentOpening > 0)
+                        || !independentRamTelemetryAvailable
+                        || manualMeasurementSkewSamples.length === 0) {
+                    manualMeasurementStatus = "CALIBRATION REJECTED"
+                    showAlarm("CALIBRATE WITHOUT HOME",
+                              "Select the installed punch and die and make sure the press reports its opening and both ram positions.")
+                    Qt.callLater(finishManualMeasurementProcess)
+                    return false
+                }
+                const skew = sampleArraySum(manualMeasurementSkewSamples) / manualMeasurementSkewSamples.length
+                const expected = manualCalibrationPunchHeight + manualCalibrationDieHeight
+                    + manualKnownPieceThickness - currentOpening
+                const d1 = expected - (mean + skew / 2)
+                const d2 = expected - (mean - skew / 2)
+                if (Math.abs(d1) > 0.100 || Math.abs(d2) > 0.100) {
+                    manualMeasurementStatus = "CALIBRATION REJECTED"
+                    showAlarm("CORRECTION OUT OF RANGE", "Y1 " + d1.toFixed(4) + " / Y2 " + d2.toFixed(4)
+                              + " in exceeds 0.100 in. Check the tooling, the piece thickness and the opening.")
+                    Qt.callLater(finishManualMeasurementProcess)
+                    return false
+                }
+                rereference = { y1: d1, y2: d2, deadlineMs: Date.now() + 30000 }
+                dieTop = expected - manualKnownPieceThickness
+                log("MANUAL", "Calibrate without HOME: expected contact " + expected.toFixed(4)
+                    + " in, measured Y1 " + (mean + skew / 2).toFixed(4) + " Y2 " + (mean - skew / 2).toFixed(4)
+                    + "; correction Y1 " + d1.toFixed(4) + " Y2 " + d2.toFixed(4) + " in after release")
+            }
             const previous = userSettingsModel.manualDieTopCalibration
             // Contact Y = punchH + dieH + t - opening (BendCalculator start
             // clearance without punch-to-material clearance), so the measured
@@ -3286,12 +3375,14 @@ QtObject {
             const tooling = manualCalibrationToolingValid
             const opening = tooling
                 ? manualCalibrationPunchHeight + manualCalibrationDieHeight - dieTop : NaN
+            // Re-reference mode records the corrected contact reference.
+            const contactPosition = rereference ? dieTop + manualKnownPieceThickness : mean
             const next = {
                 value: dieTop,
                 unit: "INCH",
                 valid: true,
                 referenceThickness: manualKnownPieceThickness,
-                contactPosition: mean,
+                contactPosition: contactPosition,
                 punchId: tooling ? manualCalibrationPunchId : "",
                 punchName: tooling ? manualCalibrationPunchName : "",
                 punchHeight: tooling ? manualCalibrationPunchHeight : null,
@@ -3314,10 +3405,17 @@ QtObject {
             manualMeasurementStatus = "CALIBRATION COMPLETE"
             // Known uniform piece under equal-ish load: averaged Y1-Y2 is the
             // ram skew relative to the tooling (operator saves it with SAVE LEVEL).
-            if (independentRamTelemetryAvailable && manualMeasurementSkewSamples.length > 0)
-                calibrationLevelSkew = sampleArraySum(manualMeasurementSkewSamples)
-                    / manualMeasurementSkewSamples.length
-            prepareManualCalibrationOpening(opening)
+            if (rereference) {
+                // Opening unchanged; both encoders are corrected once the press is at rest.
+                calibrationLevelSkew = NaN
+                encoderRereferencePending = rereference
+                manualMeasurementStatus = "CALIBRATION COMPLETE · CORRECTING ENCODERS"
+            } else {
+                if (independentRamTelemetryAvailable && manualMeasurementSkewSamples.length > 0)
+                    calibrationLevelSkew = sampleArraySum(manualMeasurementSkewSamples)
+                        / manualMeasurementSkewSamples.length
+                prepareManualCalibrationOpening(opening)
+            }
         } else {
             const stack = mean - manualDieTopCalibration
             manualMeasurementStackResult = stack
@@ -8562,6 +8660,13 @@ QtObject {
             autoMeasureOnClampEnabled = !autoMeasureOnClampEnabled
             persistLocalSetting("autoMeasureOnClampEnabled", autoMeasureOnClampEnabled)
             log("SETTINGS", "Auto measure on clamp " + (autoMeasureOnClampEnabled ? "enabled" : "disabled"))
+            return
+        }
+        if (action === "Calibrate Without Home") {
+            calibrationEncoderRereferenceEnabled = !calibrationEncoderRereferenceEnabled
+            persistLocalSetting("calibrationEncoderRereferenceEnabled", calibrationEncoderRereferenceEnabled)
+            log("SETTINGS", "Calibrate without HOME " + (calibrationEncoderRereferenceEnabled
+                ? "enabled (Calibrate re-references Y1/Y2 encoders)" : "disabled (Calibrate updates opening)"))
             return
         }
         if (action === "Calibration Convergence") {

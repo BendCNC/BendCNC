@@ -295,6 +295,7 @@ public:
     // Ram leveling offset (inches added to Y2, firmware $L). Applies at next HOME.
     Q_INVOKABLE bool setRamLevelOffset(double inches);
     Q_INVOKABLE bool queryRamLevelOffset();
+    Q_INVOKABLE bool shiftEncoderReference(double deltaY1, double deltaY2);
     Q_INVOKABLE bool startTonnageHold(double targetTonnage, double bendSpeed, double jogSpeed);
     // Tool change modes of the tonnage hold profile (firmware TCH capability).
     Q_INVOKABLE bool startToolChangeTouch(double backoff, double floor);
@@ -356,6 +357,7 @@ signals:
     void telemetryLogLine(const QString &device, const QString &line);
     void pressSerialLogLine(const QString &source, const QString &content);
     void ramLevelOffsetReported(double inches);
+    void encoderReferenceShifted(const QString &result, double offsetY1, double offsetY2);
     void thcTuningQueryFinished(bool ok, const QString &response, const QString &error);
     // event: CONTACT, BACKOFF, BACKOFF_DONE, MOVE_DONE, SEAT_ARMED,
     // SEAT_PAUSED, SEAT_RESUMED, SEAT_DONE. position NaN when not carried.

@@ -1886,6 +1886,19 @@ bool MachineControlBackend::setRamLevelOffset(double inches)
         QStringLiteral("<$L=%1>\n").arg(inches, 0, 'f', 4).toLatin1());
 }
 
+bool MachineControlBackend::shiftEncoderReference(double deltaY1, double deltaY2)
+{
+    const QString operation = QStringLiteral("encoder-reference-shift");
+    if (!std::isfinite(deltaY1) || !std::isfinite(deltaY2)
+            || std::abs(deltaY1) > 0.100 || std::abs(deltaY2) > 0.100)
+        return reject(QStringLiteral("press"), operation, CommandRejectionReason::InvalidArgument);
+    if (!m_pressConnected || !m_pressReady || m_pressOperationActive)
+        return reject(QStringLiteral("press"), operation, CommandRejectionReason::NotReady);
+    // Firmware applies it only homed and IDLE; answers {Z:OK|BUSY|INVALID,y1,y2}.
+    return m_pressTransport->writeFrame(QStringLiteral("<$Z=%1,%2>\n")
+        .arg(deltaY1, 0, 'f', 4).arg(deltaY2, 0, 'f', 4).toLatin1());
+}
+
 bool MachineControlBackend::queryRamLevelOffset()
 {
     if (!m_pressConnected)
@@ -4073,6 +4086,12 @@ void MachineControlBackend::handlePressFrame(const QByteArray &frame)
         bool ok = false;
         const double value = line.mid(4, line.size() - 5).toDouble(&ok);
         if (ok) emit ramLevelOffsetReported(value);
+        return;
+    }
+    if (line.startsWith(QStringLiteral("{Z:")) && line.endsWith(QLatin1Char('}'))) {
+        const QStringList parts = line.mid(3, line.size() - 4).split(QLatin1Char(','));
+        if (parts.size() == 3)
+            emit encoderReferenceShifted(parts.at(0), parts.at(1).toDouble(), parts.at(2).toDouble());
         return;
     }
     if (handleToolChangeFrame(line))

@@ -79,6 +79,7 @@ Item {
         if (label === "Frame Deflection Compensation") return appState.desktopFrameDeflectionCompensationEnabled === true
         if (label === "Measurement Convergence") return appState.manualMeasurementConvergenceEnabled === true
         if (label === "Calibration Convergence") return appState.manualCalibrationConvergenceEnabled === true
+        if (label === "Calibrate Without Home") return appState.calibrationEncoderRereferenceEnabled === true
         return true
     }
 
@@ -456,6 +457,14 @@ Item {
                                 : qsTr("Calibrate: accept the average once stable; off keeps the fixed frame count")
                             checked: root.toggleSelected("Calibration Convergence")
                             onToggled: if (root.appState) root.appState.settingsAction("Calibration Convergence")
+                        }
+
+                        SettingSwitchRow {
+                            objectName: "settings-calibrate-without-home"
+                            title: qsTr("Calibrate Without Home")
+                            desc: qsTr("Calibrate corrects Y1/Y2 encoders from tool + piece (opening kept); no HOME needed. HOME clears it")
+                            checked: root.toggleSelected("Calibrate Without Home")
+                            onToggled: if (root.appState) root.appState.settingsAction("Calibrate Without Home")
                         }
 
                         Item { Layout.fillHeight: true }
