@@ -146,12 +146,13 @@ Item {
     // Contact runs (part-local inches) of the latched gauge edge.
     property var fingerContactRuns: []
     // Node Z (scene units) nearest to z whose contact point (z + tipOffset)
-    // lies on a contact run (0.1 in margin) and inside [lo, hi]; NaN if none.
+    // lies on a contact run (0.5 in from its ends; runs shorter than 1 in
+    // fall back to their centre) and inside [lo, hi]; NaN if none.
     function fitFingerZ(z, tipOffset, lo, hi) {
         var runs = fingerContactRuns
         if (!runs || runs.length === 0)
             return Math.max(lo, Math.min(hi, z))
-        var best = NaN, m = 0.1
+        var best = NaN, m = 0.5
         for (var i = 0; i < runs.length; i++) {
             var r0 = (runs[i].z0 + m - tipOffset) * unitScale
             var r1 = (runs[i].z1 - m - tipOffset) * unitScale
@@ -246,7 +247,7 @@ Item {
         // the contact points, not the finger centres, as far apart as the
         // edge allows (margin 0.25 in) for a stable gauge.
         if (fingerUsesMesh) {
-            var tipZ = 0.9, edge = 0.25
+            var tipZ = 0.9, edge = 0.5
             var c0 = runs.length >= 2 ? runs[0].z0 : span.z0
             var c1 = runs.length >= 2 ? runs[runs.length - 1].z1 : span.z1
             var r0 = runs.length >= 2 ? runs[0] : span
