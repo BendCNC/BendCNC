@@ -135,12 +135,25 @@ Item {
     readonly property real fingerTravelHalfIn: 13.5
     property string fingerClampLogKey: ""
     function placeFingers(frame) {
+        var z1 = fingerNode.z, z2 = fingerNode2.z
         placeFingersOnEdge(frame)
+        clampFingersToTravel(fingerNode.z === z1 && fingerNode2.z === z2)
+    }
+    // Scene Z is part-section relative, so the table (machine) shifts in Z
+    // between sequences. Latched stations belong to the machine: they move
+    // with the table, then the whole finger body is kept inside the travel.
+    property real fingerTableCentre: NaN
+    function clampFingersToTravel(latched) {
         var half = fingerUsesMesh ? 1.0 : fingerDepthIn / 2
-        // Scene Z is part-section relative: the table centre is the middle of
-        // the table solid, not Z = 0.
         var tb = tableModel.bounds
-        var c = (tb.maximum.z > tb.minimum.z ? (tb.minimum.z + tb.maximum.z) / 2 : 0) * unitScale
+        if (!(tb.maximum.z > tb.minimum.z))
+            return
+        var c = (tb.minimum.z + tb.maximum.z) / 2 * unitScale
+        if (latched && isFinite(fingerTableCentre) && c !== fingerTableCentre) {
+            fingerNode.z += c - fingerTableCentre
+            fingerNode2.z += c - fingerTableCentre
+        }
+        fingerTableCentre = c
         var lim = (fingerTravelHalfIn - half) * unitScale
         fingerNode.z = Math.max(c - lim, Math.min(c + lim, fingerNode.z))
         fingerNode2.z = Math.max(c - lim, Math.min(c + lim, fingerNode2.z))
@@ -941,7 +954,8 @@ Item {
         z: root.machineOffsetZ
         Node {
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
-            Model { id: tableModel; geometry: LiveProfileSolid { id: tableGeom } materials: [vertexMaterial] }
+            Model { id: tableModel; geometry: LiveProfileSolid { id: tableGeom } materials: [vertexMaterial]
+                    onBoundsChanged: root.clampFingersToTravel(true) }
             Model { id: holderModel; geometry: LiveProfileSolid { id: holderGeom } materials: [vertexMaterial] }
             Model { id: dieModel; geometry: LiveProfileSolid { id: dieGeom } materials: [vertexMaterial] }
             Node {
