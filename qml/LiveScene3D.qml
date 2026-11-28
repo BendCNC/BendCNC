@@ -135,10 +135,21 @@ Item {
     readonly property real fingerTravelHalfIn: 13.5
     property string fingerClampLogKey: ""
     function placeFingers(frame) {
-        var z1 = fingerNode.z, z2 = fingerNode2.z
+        // Edge stations are kept unclamped: the table bounds can update after
+        // the stations of a new bend, and clamping the clamped value again
+        // would leave a finger stuck at the previous bend's travel limit.
+        fingerNode.z = fingerEdgeZ1
+        fingerNode2.z = fingerEdgeZ2
+        fingerNode2.visible = fingerEdgeTwo
         placeFingersOnEdge(frame)
-        clampFingersToTravel(fingerNode.z === z1 && fingerNode2.z === z2)
+        fingerEdgeZ1 = fingerNode.z
+        fingerEdgeZ2 = fingerNode2.z
+        fingerEdgeTwo = fingerNode2.visible
+        clampFingersToTravel()
     }
+    property real fingerEdgeZ1: 0
+    property real fingerEdgeZ2: 0
+    property bool fingerEdgeTwo: false
     // Scene Z is part-section relative, so the table (machine) shifts in Z
     // between sequences. Latched stations belong to the machine: they move
     // with the table, then the whole finger body is kept inside the travel.
@@ -165,7 +176,10 @@ Item {
         }
         return best
     }
-    function clampFingersToTravel(latched) {
+    function clampFingersToTravel() {
+        fingerNode.z = fingerEdgeZ1
+        fingerNode2.z = fingerEdgeZ2
+        fingerNode2.visible = fingerEdgeTwo
         var half = fingerUsesMesh ? 1.0 : fingerDepthIn / 2
         var tb = tableModel.bounds
         if (!(tb.maximum.z > tb.minimum.z))
@@ -991,7 +1005,7 @@ Item {
         Node {
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
             Model { id: tableModel; geometry: LiveProfileSolid { id: tableGeom } materials: [vertexMaterial]
-                    onBoundsChanged: root.clampFingersToTravel(true) }
+                    onBoundsChanged: root.clampFingersToTravel() }
             Model { id: holderModel; geometry: LiveProfileSolid { id: holderGeom } materials: [vertexMaterial] }
             Model { id: dieModel; geometry: LiveProfileSolid { id: dieGeom } materials: [vertexMaterial] }
             Node {
