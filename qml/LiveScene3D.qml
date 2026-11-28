@@ -69,6 +69,13 @@ Item {
             return
         // Unfold viewer tool colours.
         tableGeom.setProfile(tooling.table.outer, [], tooling.table.runs, "#526b7d")
+        var tLo = 1e9, tHi = -1e9
+        for (var tr = 0; tooling.table.runs && tr < tooling.table.runs.length; ++tr) {
+            var run = tooling.table.runs[tr]
+            tLo = Math.min(tLo, run.z0, run.z1)
+            tHi = Math.max(tHi, run.z0, run.z1)
+        }
+        pendingTableCentreIn = tHi >= tLo ? (tLo + tHi) / 2 : 0
         holderGeom.setProfile(tooling.holder.outer, [], tooling.holder.runs, "#737d87")
         dieGeom.setProfile(tooling.die.outer, [], tooling.die.runs, "#ba956d")
         partGeom.setDieProfile(tooling.die.outer, tooling.die.runs || [])
@@ -426,6 +433,8 @@ Item {
         // Seat is a pure function of the pose: frame-rate independent and
         // stable when paused, and free to drop into the V as the angle grows.
         seatBend = frame.bendLabel
+        if (poseCoherent)
+            tableCentreIn = pendingTableCentreIn
         partModel.x = rawShift
         partModel.y = rawLift
         if (centerDebugEnabled)
@@ -790,12 +799,12 @@ Item {
     // The scene is in the active-station frame (table run = -stationOffset),
     // so the machine moves between sequences. The camera tracks the table
     // centre in depth: table/tooling stay fixed on screen, the part shifts.
-    readonly property real machineOffsetZ: {
-        var b = tableModel.bounds
-        if (!b || b.maximum.z < b.minimum.z)
-            return 0
-        return -(b.minimum.z + b.maximum.z) / 2 * unitScale
-    }
+    // Latched in syncFrame together with the part pose of the same bend:
+    // tooling of the next bend can arrive a frame before its pose, and a
+    // live binding to the table bounds shifted the whole scene and back.
+    property real pendingTableCentreIn: 0
+    property real tableCentreIn: 0
+    readonly property real machineOffsetZ: -tableCentreIn * unitScale
     function fitBendCloseUp() {
         var partBox = unionBounds([partModel])
         if (!partBox)
