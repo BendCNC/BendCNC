@@ -143,20 +143,54 @@ Item {
     // between sequences. Latched stations belong to the machine: they move
     // with the table, then the whole finger body is kept inside the travel.
     property real fingerTableCentre: NaN
+    // Contact runs (part-local inches) of the latched gauge edge.
+    property var fingerContactRuns: []
+    // Node Z (scene units) nearest to z whose contact point (z + tipOffset)
+    // lies on a contact run (0.1 in margin) and inside [lo, hi]; NaN if none.
+    function fitFingerZ(z, tipOffset, lo, hi) {
+        var runs = fingerContactRuns
+        if (!runs || runs.length === 0)
+            return Math.max(lo, Math.min(hi, z))
+        var best = NaN, m = 0.1
+        for (var i = 0; i < runs.length; i++) {
+            var r0 = (runs[i].z0 + m - tipOffset) * unitScale
+            var r1 = (runs[i].z1 - m - tipOffset) * unitScale
+            var l = Math.max(lo, Math.min(r0, r1)), h = Math.min(hi, Math.max(r0, r1))
+            if (l > h)
+                continue
+            var v = Math.max(l, Math.min(h, z))
+            if (!isFinite(best) || Math.abs(v - z) < Math.abs(best - z))
+                best = v
+        }
+        return best
+    }
     function clampFingersToTravel(latched) {
         var half = fingerUsesMesh ? 1.0 : fingerDepthIn / 2
         var tb = tableModel.bounds
         if (!(tb.maximum.z > tb.minimum.z))
             return
         var c = (tb.minimum.z + tb.maximum.z) / 2 * unitScale
-        if (latched && isFinite(fingerTableCentre) && c !== fingerTableCentre) {
-            fingerNode.z += c - fingerTableCentre
-            fingerNode2.z += c - fingerTableCentre
-        }
         fingerTableCentre = c
         var lim = (fingerTravelHalfIn - half) * unitScale
-        fingerNode.z = Math.max(c - lim, Math.min(c + lim, fingerNode.z))
-        fingerNode2.z = Math.max(c - lim, Math.min(c + lim, fingerNode2.z))
+        // Each finger's contact point (tongue tip for the mesh finger) must
+        // land on a real contact run of the gauge edge, never in a notch, and
+        // its whole body must stay inside the travel window.
+        var tip = fingerUsesMesh ? 0.9 : 0
+        var a = fitFingerZ(fingerNode.z, tip, c - lim, c + lim, true)
+        if (!isFinite(a))
+            a = Math.max(c - lim, Math.min(c + lim, fingerNode.z))
+        fingerNode.z = a
+        if (fingerNode2.visible) {
+            var b = fitFingerZ(fingerNode2.z, -tip, c - lim, c + lim, true)
+            var minSep = (2 * half + (canvas ? canvas.backgaugeFingerMinGapIn : 0.5)) * unitScale
+            if (!isFinite(b) || Math.abs(b - a) < minSep) {
+                // Second finger cannot sit on the edge inside the travel:
+                // one finger only, on the edge.
+                fingerNode2.visible = false
+            } else {
+                fingerNode2.z = b
+            }
+        }
         var clampKey = c.toFixed(3) + fingerNode.z.toFixed(3) + fingerNode2.z.toFixed(3)
         if (clampKey !== fingerClampLogKey) {
             fingerClampLogKey = clampKey
@@ -206,6 +240,7 @@ Item {
             return
         }
         var runs = span.spans || []
+        fingerContactRuns = runs.length > 0 ? runs : [{ z0: span.z0, z1: span.z1 }]
         // ORIGINAL finger: contact is the tongue tip (practically a point) at
         // z = +0.9 in of the left mesh (mirrored -0.9 for the right one). Place
         // the contact points, not the finger centres, as far apart as the
