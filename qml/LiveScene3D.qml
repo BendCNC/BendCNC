@@ -481,6 +481,12 @@ Item {
         }
     }
 
+    // Finger glide: only during a sequence transfer (and until its motion
+    // ends), so the retracted end pose travels to the next bend's station.
+    property int fingerGlideMs: 700
+    readonly property bool fingerGlide: transitionPhase !== 0 || fingerGlideHold.running
+    onTransitionPhaseChanged: if (transitionPhase === 0) fingerGlideHold.restart()
+    Timer { id: fingerGlideHold; interval: root.fingerGlideMs + 100 }
     Connections {
         target: root.canvas
         function onRunRenderFrameChanged() { root.syncFrame() }
@@ -1035,8 +1041,17 @@ Item {
                 }
             }
         }
+        // fingerNode/fingerNode2 hold the computed station; the visible views
+        // follow them and glide (X, R and Z) only across a sequence transfer.
+        Node { id: fingerNode }
+        Node { id: fingerNode2; visible: false }
         Node {
-            id: fingerNode
+            id: fingerView
+            visible: fingerNode.visible
+            x: fingerNode.x; y: fingerNode.y; z: fingerNode.z
+            Behavior on x { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on y { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on z { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
             Model { id: fingerModel; visible: !root.fingerUsesMesh; geometry: LiveProfileSolid { id: fingerGeom } materials: [vertexMaterial] }
             Model { visible: root.fingerUsesMesh; geometry: LiveTriangleMesh { id: fingerMeshLeft } materials: [vertexMaterial] }
@@ -1044,8 +1059,12 @@ Item {
         // Second backgauge finger: same X/R as the first (moved together),
         // laterally spaced by hand; shown only when the contact edge fits two.
         Node {
-            id: fingerNode2
-            visible: false
+            id: fingerView2
+            visible: fingerNode2.visible
+            x: fingerNode2.x; y: fingerNode2.y; z: fingerNode2.z
+            Behavior on x { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on y { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on z { enabled: root.fingerGlide; NumberAnimation { duration: root.fingerGlideMs; easing.type: Easing.InOutQuad } }
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
             Model { visible: !root.fingerUsesMesh; geometry: fingerGeom; materials: [vertexMaterial] }
             Model { visible: root.fingerUsesMesh; geometry: LiveTriangleMesh { id: fingerMeshRight } materials: [vertexMaterial] }
