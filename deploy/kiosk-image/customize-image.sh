@@ -311,6 +311,15 @@ Match User bendimport
     PermitTTY no
     PermitTunnel no
 EOF
+    # Service access: plain `ssh cnc@<press>` with password 1234, no forced change.
+    cat > "$ROOT_MNT/etc/ssh/sshd_config.d/40-cnc-password.conf" <<'EOF'
+Match User cnc
+    PasswordAuthentication yes
+    KbdInteractiveAuthentication yes
+EOF
+    echo 'cnc:1234' | chpasswd -R "$ROOT_MNT"
+    chage -R "$ROOT_MNT" -d "$(date +%Y-%m-%d)" -M 99999 cnc
+    ln -sf /lib/systemd/system/ssh.service "$ROOT_MNT/etc/systemd/system/multi-user.target.wants/ssh.service"
     rm -f "$ROOT_MNT/etc/ssh/sshd_config.d/50-bendcnc-import.conf"
     grep -q '^Include /etc/ssh/sshd_config.d/\*.conf' "$ROOT_MNT/etc/ssh/sshd_config" \
         || sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' "$ROOT_MNT/etc/ssh/sshd_config"

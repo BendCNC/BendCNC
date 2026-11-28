@@ -62,7 +62,7 @@ systemctl enable NetworkManager avahi-daemon ssh
 id cnc >/dev/null 2>&1 || useradd -m -u 1000 -s /bin/bash cnc
 for g in tty disk uucp dialout sudo audio video plugdev users systemd-journal input render netdev; do
   getent group \$g >/dev/null && usermod -aG \$g cnc; done
-echo 'cnc:bendcnc' | chpasswd; passwd -e cnc
+echo 'cnc:1234' | chpasswd
 passwd -l root
 # Drop Armbian first-login wizard
 rm -f /root/.not_logged_in_yet
