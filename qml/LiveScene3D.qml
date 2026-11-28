@@ -133,12 +133,24 @@ Item {
     // per side = 27 in centred on the table (Z = 0). The whole finger body
     // must stay inside it (same rule as sequence-planner backgauge.mjs).
     readonly property real fingerTravelHalfIn: 13.5
+    property string fingerClampLogKey: ""
     function placeFingers(frame) {
         placeFingersOnEdge(frame)
         var half = fingerUsesMesh ? 1.0 : fingerDepthIn / 2
+        // Scene Z is part-section relative: the table centre is the middle of
+        // the table solid, not Z = 0.
+        var tb = tableModel.bounds
+        var c = (tb.maximum.z > tb.minimum.z ? (tb.minimum.z + tb.maximum.z) / 2 : 0) * unitScale
         var lim = (fingerTravelHalfIn - half) * unitScale
-        fingerNode.z = Math.max(-lim, Math.min(lim, fingerNode.z))
-        fingerNode2.z = Math.max(-lim, Math.min(lim, fingerNode2.z))
+        fingerNode.z = Math.max(c - lim, Math.min(c + lim, fingerNode.z))
+        fingerNode2.z = Math.max(c - lim, Math.min(c + lim, fingerNode2.z))
+        var clampKey = c.toFixed(3) + fingerNode.z.toFixed(3) + fingerNode2.z.toFixed(3)
+        if (clampKey !== fingerClampLogKey) {
+            fingerClampLogKey = clampKey
+            console.info("[live3d] finger clamp centre=" + (c / unitScale).toFixed(3)
+                + " table=" + tb.minimum.z.toFixed(3) + ".." + tb.maximum.z.toFixed(3)
+                + " f1=" + (fingerNode.z / unitScale).toFixed(3) + " f2=" + (fingerNode2.z / unitScale).toFixed(3))
+        }
     }
     function placeFingersOnEdge(frame) {
         // Latch once per bend (first settled pose): the gauge stations do not
