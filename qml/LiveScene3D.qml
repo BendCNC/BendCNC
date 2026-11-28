@@ -129,7 +129,18 @@ Item {
     // punch span): two when that edge fits 2 fingers + 0.5 in gap, else one
     // centred on it.
     property string fingerLatchBend: ""
+    // Lateral backgauge travel: 29 in between frame faces minus 1 in slider
+    // per side = 27 in centred on the table (Z = 0). The whole finger body
+    // must stay inside it (same rule as sequence-planner backgauge.mjs).
+    readonly property real fingerTravelHalfIn: 13.5
     function placeFingers(frame) {
+        placeFingersOnEdge(frame)
+        var half = fingerUsesMesh ? 1.0 : fingerDepthIn / 2
+        var lim = (fingerTravelHalfIn - half) * unitScale
+        fingerNode.z = Math.max(-lim, Math.min(lim, fingerNode.z))
+        fingerNode2.z = Math.max(-lim, Math.min(lim, fingerNode2.z))
+    }
+    function placeFingersOnEdge(frame) {
         // Latch once per bend (first settled pose): the gauge stations do not
         // move sideways during the whole stroke; recomputing while the part
         // slides/lifts made the finger jump to another flange.
