@@ -481,6 +481,16 @@ Item {
         }
     }
 
+    // Tool/finger glide: on while a sequence transfer runs and briefly after
+    // any bend change, so new stations animate instead of jumping.
+    property int toolGlideMs: 600
+    readonly property bool toolGlide: transitionPhase !== 0 || toolGlideHold.running
+    onTransitionPhaseChanged: if (transitionPhase === 0) toolGlideHold.restart()
+    Timer { id: toolGlideHold; interval: root.toolGlideMs + 200 }
+    Connections {
+        target: root.canvas
+        function onSelectedBendIndexChanged() { toolGlideHold.restart() }
+    }
     Connections {
         target: root.canvas
         function onRunRenderFrameChanged() { root.syncFrame() }
@@ -1014,8 +1024,18 @@ Item {
         onBoundsChanged: if (root.autoFitPending) fitDeferTimer.restart(); else root.followPartInSideView() }
             }
         }
+        // Logical placement nodes (punchNode/fingerNode/fingerNode2) hold the
+        // computed pose; the visible *View nodes follow them and glide only
+        // across sequence changes, so live RUN motion stays unfiltered.
+        Node { id: punchNode }
+        Node { id: fingerNode }
+        Node { id: fingerNode2; visible: false }
         Node {
-            id: punchNode
+            id: punchView
+            x: punchNode.x; y: punchNode.y; z: punchNode.z
+            Behavior on x { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on y { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on z { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
             Model { id: punchModel; geometry: LiveProfileSolid { id: punchGeom }
                     materials: [root.ghostTooling ? ghostMaterial : vertexMaterial] }
@@ -1036,7 +1056,12 @@ Item {
             }
         }
         Node {
-            id: fingerNode
+            id: fingerView
+            visible: fingerNode.visible
+            x: fingerNode.x; y: fingerNode.y; z: fingerNode.z
+            Behavior on x { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on y { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on z { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
             Model { id: fingerModel; visible: !root.fingerUsesMesh; geometry: LiveProfileSolid { id: fingerGeom } materials: [vertexMaterial] }
             Model { visible: root.fingerUsesMesh; geometry: LiveTriangleMesh { id: fingerMeshLeft } materials: [vertexMaterial] }
@@ -1044,8 +1069,12 @@ Item {
         // Second backgauge finger: same X/R as the first (moved together),
         // laterally spaced by hand; shown only when the contact edge fits two.
         Node {
-            id: fingerNode2
-            visible: false
+            id: fingerView2
+            visible: fingerNode2.visible
+            x: fingerNode2.x; y: fingerNode2.y; z: fingerNode2.z
+            Behavior on x { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on y { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
+            Behavior on z { enabled: root.toolGlide; NumberAnimation { duration: root.toolGlideMs; easing.type: Easing.InOutQuad } }
             scale: Qt.vector3d(root.unitScale, root.unitScale, root.unitScale)
             Model { visible: !root.fingerUsesMesh; geometry: fingerGeom; materials: [vertexMaterial] }
             Model { visible: root.fingerUsesMesh; geometry: LiveTriangleMesh { id: fingerMeshRight } materials: [vertexMaterial] }
