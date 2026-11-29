@@ -303,8 +303,8 @@ COPY --chmod=0755 deploy-arm64/restore-java.sh /package/restore-java.sh
 COPY --chmod=0644 deploy-arm64/bendcnc-qt.desktop /package/bendcnc-qt.desktop
 COPY assets/Dies/ /package/assets/Dies/
 COPY assets/Punches/ /package/assets/Punches/
-COPY ["assets/Finger Side.dxf.bct", "/package/assets/Finger Side.dxf.bct"]
-COPY ["assets/Finger Top.dxf.bct", "/package/assets/Finger Top.dxf.bct"]
+COPY ["assets/Finger Side.bcg", "/package/assets/Finger Side.bcg"]
+COPY ["assets/Finger Top.bcg", "/package/assets/Finger Top.bcg"]
 COPY assets/Fingers/ /package/assets/Fingers/
 COPY assets/firmware-catalog/ /package/assets/firmware-catalog/
 COPY assets/bcbends/ /package/assets/bcbends/

@@ -24,7 +24,7 @@ tar -C "$REPO" --exclude=.git --exclude=node_modules --exclude=__pycache__ \
     --exclude='./build' --exclude='./build-*' --exclude='./deploy' -cf - . | tar -C "$CTX/qt" -xf -
 cp "$HERE"/* "$CTX/deploy-arm64/"
 cp -r "$REPO/assets/Dies" "$REPO/assets/Punches" "$REPO/assets/Fingers" "$REPO/assets/bcbends" "$CTX/assets/"
-cp "$REPO/assets/Finger Side.dxf.bct" "$REPO/assets/Finger Top.dxf.bct" "$CTX/assets/"
+cp "$REPO/assets/Finger Side.bcg" "$REPO/assets/Finger Top.bcg" "$CTX/assets/"
 
 # ORIGINAL factory firmware v1.1 (rollback image for the supervised flasher).
 FW="$REPO/deploy/firmware/original-v1.1.bin"
@@ -93,7 +93,7 @@ docker run --rm -v "$PL/runtime/python:/t" python:3.10-slim pip install -q --no-
 docker run --rm -v "$PL:/p" alpine chown -R "$(id -u):$(id -g)" /p
 tar -rf "$OUT/bendcnc-qt-arm64.tar" -C "$CTX/planner" sequence-planner
 tar -tf "$OUT/bendcnc-qt-arm64.tar" > "$CTX/list.txt"
-grep -qx prototype "$CTX/list.txt" && grep -q 'assets/Dies/.*\.bct$' "$CTX/list.txt"
+grep -qx prototype "$CTX/list.txt" && grep -q 'assets/Dies/.*\.bcg$' "$CTX/list.txt"
 grep -qx 'sequence-planner/tools/plan_sequence.mjs' "$CTX/list.txt" && grep -qx 'sequence-planner/runtime/node/bin/node' "$CTX/list.txt"
 grep -q '^sequence-planner/runtime/python/shapely/' "$CTX/list.txt"
 # bendcnc-deploy-kiosk rejects anything that is not a regular file or directory.
