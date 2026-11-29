@@ -316,7 +316,11 @@ EOF
 Match User cnc
     PasswordAuthentication yes
     KbdInteractiveAuthentication yes
+    # / is overlayroot (tmpfs upper): keys only persist on /data.
+    AuthorizedKeysFile .ssh/authorized_keys /data/.ssh/authorized_keys
 EOF
+    install -d -m 0700 -o "$CNC_UID" -g "$CNC_GID" "$DATA_MNT/.ssh"
+    install -m 0600 -o "$CNC_UID" -g "$CNC_GID" /dev/null "$DATA_MNT/.ssh/authorized_keys"
     usermod -R "$ROOT_MNT" -p "$(openssl passwd -6 1234)" cnc
     chage -R "$ROOT_MNT" -d "$(date +%Y-%m-%d)" -M 99999 cnc
     ln -sf /lib/systemd/system/ssh.service "$ROOT_MNT/etc/systemd/system/multi-user.target.wants/ssh.service"
