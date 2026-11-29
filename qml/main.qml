@@ -1322,5 +1322,67 @@ ApplicationWindow {
                 }
             }
         }
+
+        // Application update: modal from download until the kiosk restarts.
+        Rectangle {
+            id: appUpdateOverlay
+            readonly property var host: appState ? appState.hostSystem : null
+            readonly property string upState: host ? String(host.applicationUpdateState || "") : ""
+            anchors.fill: parent
+            z: 20000
+            color: "#cc1b1c1b"
+            visible: upState === "DOWNLOADING" || upState === "INSTALLING"
+            MouseArea { anchors.fill: parent; hoverEnabled: true; preventStealing: true }
+            Column {
+                anchors.centerIn: parent
+                spacing: 18
+                width: parent.width * 0.6
+                BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; running: appUpdateOverlay.visible }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    color: "white"; font.pixelSize: 34; font.bold: true
+                    text: qsTr("Updating application to %1…").arg(appState ? appState.applicationUpdateVersion : "")
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    color: "#e0e0e0"; font.pixelSize: 18
+                    text: qsTr("Do not power off the controller. The screen restarts automatically; if the new version fails, the previous one is restored.")
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: 10
+                    Repeater {
+                        model: [qsTr("DOWNLOAD"), qsTr("VERIFY"), qsTr("INSTALL")]
+                        Rectangle {
+                            readonly property int stage: appUpdateOverlay.upState === "INSTALLING" ? 2 : 0
+                            width: 150; height: 34; radius: 6
+                            color: index < stage ? "#2E7D32" : (index === stage ? "#F59E0B" : "#3A3B3A")
+                            Text {
+                                anchors.centerIn: parent
+                                text: (index + 1) + ". " + modelData
+                                color: "white"; font.pixelSize: 15; font.bold: true
+                            }
+                        }
+                    }
+                }
+                ProgressBar {
+                    width: parent.width
+                    from: 0; to: 1
+                    value: appUpdateOverlay.host ? appUpdateOverlay.host.applicationUpdateProgress : 0
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    color: "#a8a8a8"; font.pixelSize: 14
+                    text: (appUpdateOverlay.host ? String(appUpdateOverlay.host.applicationUpdateMessage || "") : "")
+                          + (appUpdateOverlay.upState === "DOWNLOADING" && appUpdateOverlay.host
+                             ? "  " + Math.round(appUpdateOverlay.host.applicationUpdateProgress * 100) + "%" : "")
+                }
+            }
+        }
     }
 }

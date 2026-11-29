@@ -157,9 +157,21 @@ QtObject {
                 return images[i]
         return null
     }
+    // "[LS-BENDCNC v1.3]" / "v1.3" -> "1.3"
+    function firmwareNumber(s) {
+        var m = /(\d+(?:\.\d+)+)/.exec(String(s || ""))
+        return m ? m[1] : ""
+    }
+    readonly property string installedFirmwareNumber: firmwareNumber(machineControl ? machineControl.pressFirmwareVersion : "")
+    // Offered when the installed build is known to differ. A controller with no
+    // recorded install hash (e.g. fresh SD image) already reporting the same
+    // version is not asked to reinstall it.
     readonly property bool machineUpdateAvailable: remoteFirmwareImage !== null
         && machineFirmware && !machineFirmware.busy
         && String(remoteFirmwareImage.sha256 || "") !== String(machineFirmware.appliedHash || "")
+        && !(String(machineFirmware.appliedHash || "").length === 0
+             && installedFirmwareNumber.length > 0
+             && installedFirmwareNumber === firmwareNumber(remoteFirmwareImage.expectedVersion || remoteFirmwareImage.version))
     property string lastLoggedUpdateKey: ""
     property string latestLog: "Ready"
     property bool machineConnected: offlineSimulationEnabled
@@ -6992,11 +7004,9 @@ QtObject {
                     showPopup("UPDATE BLOCKED", "Stop the run before updating.", 1, "message", "CLOSE")
                     return
                 }
+                // Progress is shown by the full-screen overlay in main.qml.
                 if (!hostSystem.installApplicationUpdate(true))
                     showPopup("UPDATE UNAVAILABLE", String(hostSystem.lastError), 1, "message", "CLOSE")
-                else
-                    showPopup("UPDATING APPLICATION", "Downloading " + applicationUpdateVersion + "...",
-                              0.5, "message", "CLOSE")
             })
         } else if (action === "update-module") {
             if (!moduleUpdateAvailable)
@@ -7010,10 +7020,16 @@ QtObject {
             var installedRaw = machineControl && machineControl.pressFirmwareVersion
                 ? String(machineControl.pressFirmwareVersion) : ""
             var notes = String(fw.description || "").replace(/^[A-Za-z0-9._-]+:\s*/, "")
-            showConfirmation("MACHINE FIRMWARE UPDATE",
-                      "Installed: " + (installedRaw.length > 0 ? friendlyFirmwareName("[LS-BEND " + installedRaw + "]", installedRaw) : "unknown")
-                      + "\nNew: " + newName
-                      + (notes.length > 0 ? "\n\nWhat's new: " + notes : "")
+            // Published descriptions read "Firmware <app version> (<commit>)":
+            // show only the build id so it is not mistaken for a firmware version.
+            var build = /\(([0-9a-f]{6,})\)/.exec(notes)
+            var sameVersion = installedFirmwareNumber.length > 0
+                && installedFirmwareNumber === firmwareNumber(fw.expectedVersion || fw.version)
+            showConfirmation(sameVersion ? "MACHINE FIRMWARE REBUILD" : "MACHINE FIRMWARE UPDATE",
+                      "Installed: " + (installedRaw.length > 0 ? friendlyFirmwareName("[LS-BENDCNC " + installedRaw + "]", installedRaw) : "unknown")
+                      + "\nNew: " + newName + (build ? " (build " + build[1] + ")" : "")
+                      + (sameVersion ? "\n\nSame firmware version with a newer build (fixes without a version change)." : "")
+                      + (!build && notes.length > 0 ? "\n\nWhat's new: " + notes : "")
                       + "\n\nTurn hydraulics off first. Installation takes about 1 minute; "
                       + "if the check fails, the previous firmware is restored automatically. "
                       + "Home the press afterwards.",
