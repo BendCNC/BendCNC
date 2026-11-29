@@ -2767,16 +2767,28 @@ QtObject {
         const pending = encoderRereferencePending
         if (!pending || !machineControl)
             return false
-        const ready = machineControl.pressConnected === true
-            && String(machineControl.pressConnectionState || "") === "READY"
-            && String(machineControl.pressMachineState || "") === "IDLE"
-            && machineControl.pressOperationActive !== true
-            && machineControl.commandOperationActive !== true
-            && !manualMeasurementProcessActive
-        if (!ready) {
+        var blockers = []
+        if (machineControl.pressConnected !== true) blockers.push("disconnected")
+        if (String(machineControl.pressConnectionState || "") !== "READY")
+            blockers.push("link " + machineControl.pressConnectionState)
+        if (machineControl.pressReady !== true) blockers.push("not ready")
+        if (String(machineControl.pressMachineState || "") !== "IDLE")
+            blockers.push("state " + machineControl.pressMachineState)
+        if (machineControl.pressOperationActive === true) blockers.push("press operation active")
+        if (machineControl.commandOperationActive === true)
+            blockers.push("command " + machineControl.operationState)
+        if (manualMeasurementProcessActive) blockers.push("tonnage hold active")
+        const blockerText = blockers.join(", ")
+        if (blockers.length > 0) {
+            if (pending.lastBlockers !== blockerText) {
+                log("MANUAL", "Encoder re-reference waiting: " + blockerText)
+                encoderRereferencePending = Object.assign({}, pending, { lastBlockers: blockerText })
+            }
             if (Date.now() >= pending.deadlineMs) {
                 encoderRereferencePending = null
-                showAlarm("ENCODER CORRECTION NOT APPLIED", "The press did not return to homed IDLE within 30 s. Calibrate again.")
+                log("MANUAL", "Encoder re-reference timed out: " + blockerText)
+                showAlarm("ENCODER CORRECTION NOT APPLIED", "The press did not return to IDLE within 30 s ("
+                          + blockerText + "). Calibrate again.")
             }
             return false
         }
