@@ -2784,7 +2784,12 @@ QtObject {
             return false
         if (!machineControl.shiftEncoderReference(pending.y1, pending.y2)) {
             encoderRereferencePending = null
-            showAlarm("ENCODER CORRECTION REJECTED", "The press must be connected and idle.")
+            const reason = String(machineControl.lastRejectReason || "WRITE_FAILED")
+            log("MANUAL", "Encoder re-reference rejected: " + reason + " (Y1 " + pending.y1
+                + " Y2 " + pending.y2 + " in; state " + machineControl.pressMachineState + ")")
+            showAlarm("ENCODER CORRECTION REJECTED", (reason === "INVALID_ARGUMENT"
+                ? "Invalid correction (Y1 " + pending.y1 + " / Y2 " + pending.y2 + " in)."
+                : "The press must be connected and idle.") + " Reason: " + reason + ". Calibrate again.")
             return false
         }
         encoderRereferencePending = Object.assign({}, pending, { sent: true })
@@ -3398,7 +3403,7 @@ QtObject {
                     + manualKnownPieceThickness - currentOpening
                 const d1 = expected - (mean + skew / 2)
                 const d2 = expected - (mean - skew / 2)
-                if (Math.abs(d1) > 0.100 || Math.abs(d2) > 0.100) {
+                if (!isFinite(d1) || !isFinite(d2) || Math.abs(d1) > 0.100 || Math.abs(d2) > 0.100) {
                     manualMeasurementStatus = "CALIBRATION REJECTED"
                     showAlarm("CORRECTION OUT OF RANGE", "Y1 " + d1.toFixed(4) + " / Y2 " + d2.toFixed(4)
                               + " in exceeds 0.100 in. Check the tooling, the piece thickness and the opening.")
