@@ -92,6 +92,7 @@ Item {
         if (label === "Measurement Convergence") return appState.manualMeasurementConvergenceEnabled === true
         if (label === "Calibration Convergence") return appState.manualCalibrationConvergenceEnabled === true
         if (label === "Auto Measure On Clamp") return appState.autoMeasureOnClampEnabled === true
+        if (label === "Calibrate Without Home") return appState.calibrationEncoderRereferenceEnabled === true
         return true
     }
 
@@ -456,7 +457,7 @@ Item {
                                 Text {
                                     text: (root.appState && isFinite(root.appState.ramLevelOffset)
                                         ? Units.len(root.appState.ramLevelOffset, root.metric, 4)
-                                        : qsTr("unknown")) + " — " + qsTr("saved from Calibrate; applied at HOME")
+                                        : qsTr("unknown")) + " — " + qsTr("SAVE LEVEL applies it now if homed, else at HOME")
                                     font.pixelSize: 11
                                     color: root.textMuted
                                 }
@@ -512,7 +513,7 @@ Item {
                             objectName: "settings-calibration-convergence"
                             title: qsTr("Calibrate Convergence")
                             desc: root.appState
-                                ? qsTr("Calibrate: accept once stable (≥ %1 frames, Δ ≤ %2 in); off = fixed %3 frames")
+                                ? qsTr("Calibrate: accept once stable (≥ %1 frames, Δ ≤ %2 in); off = fixed frame count")
                                     .arg(root.appState.manualMeasurementMinimumSamples)
                                     .arg(root.appState.manualMeasurementConvergenceTolerance.toFixed(4))
                                 : qsTr("Calibrate: accept the average once stable; off keeps the fixed frame count")
@@ -526,6 +527,14 @@ Item {
                             desc: qsTr("RUN measures the sheet at 0.50 T before the first clamp; low-tonnage parts use the reference block")
                             checked: root.toggleSelected("Auto Measure On Clamp")
                             onToggled: if (root.appState) root.appState.settingsAction("Auto Measure On Clamp")
+                        }
+
+                        SettingSwitchRow {
+                            objectName: "settings-calibrate-without-home"
+                            title: qsTr("Calibrate Without Home")
+                            desc: qsTr("Calibrate corrects Y1/Y2 encoders from tool + piece (opening kept); no HOME needed. HOME clears it")
+                            checked: root.toggleSelected("Calibrate Without Home")
+                            onToggled: if (root.appState) root.appState.settingsAction("Calibrate Without Home")
                         }
 
                         SettingNumericRow {
