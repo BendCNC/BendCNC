@@ -1,0 +1,12 @@
+# Upgrades an existing cached Qt ARM64 image (built before the OpenSSL TLS
+# backend was added to Dockerfile) without rebuilding Qt. Same step as the
+# end of the qt-runtime-build stage in Dockerfile.
+ARG QT_ARM_IMAGE=bendcnc/qt-arm64:6.11.2
+FROM ${QT_ARM_IMAGE}
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libssl-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && cmake /qt-build/qtbase -DFEATURE_openssl=ON -DFEATURE_openssl_runtime=ON \
+    && cmake --build /qt-build/qtbase --parallel 12 --target QTlsBackendOpenSSLPlugin \
+    && install -m 644 /qt-build/qtbase/plugins/tls/libqopensslbackend.so /opt/qt/plugins/tls/ \
+    && test -f /opt/qt/plugins/tls/libqopensslbackend.so
