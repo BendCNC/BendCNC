@@ -2744,11 +2744,23 @@ QtObject {
             showAlarm("LEVEL REJECTED", "The press must be connected and idle.")
             return false
         }
+        // The stored offset is latched by the firmware only at HOME. When the
+        // press is already homed, apply the same Y2 delta now with the encoder
+        // re-reference ($Z): HOME later re-zeroes and latches the stored offset,
+        // so the correction is never counted twice.
+        var delta = calibrationLevelSkew
+        var applyNow = machineControl.pressHomed === true
         log("MANUAL", "Ram level offset Y2 " + ramLevelOffset.toFixed(4) + " -> " + next.toFixed(4)
-            + " in (calibrated skew " + calibrationLevelSkew.toFixed(4) + "); HOME to apply")
+            + " in (calibrated skew " + delta.toFixed(4) + "); "
+            + (applyNow ? "applying now via encoder re-reference" : "HOME to apply"))
         ramLevelOffset = next
         calibrationLevelSkew = NaN
-        showPopup("LEVEL", "Level offset saved: " + next.toFixed(4) + " in. Run HOME to apply it.")
+        if (applyNow) {
+            encoderRereferencePending = { y1: 0, y2: delta, level: true, deadlineMs: Date.now() + 30000 }
+            tryApplyEncoderRereference()
+        } else {
+            showPopup("LEVEL", "Level offset saved: " + next.toFixed(4) + " in. Run HOME to apply it.")
+        }
         return true
     }
     function tryApplyEncoderRereference() {
@@ -2785,8 +2797,16 @@ QtObject {
             log("MANUAL", "Encoders re-referenced" + (pending ? " by Y1 " + pending.y1.toFixed(4)
                 + " Y2 " + pending.y2.toFixed(4) : "") + " in; offsets since HOME Y1 "
                 + Number(offsetY1).toFixed(4) + " Y2 " + Number(offsetY2).toFixed(4) + " in")
-            if (!manualMeasurementVisible)
+            if (pending && pending.level === true)
+                showPopup("LEVEL", "Level offset saved: " + Number(ramLevelOffset).toFixed(4)
+                          + " in and applied now. No HOME needed.", 1, "message", "CLOSE")
+            else if (!manualMeasurementVisible)
                 showPopup("CALIBRATION", "Encoders corrected from calibration. No HOME needed.", 1, "message", "CLOSE")
+            return
+        }
+        if (pending && pending.level === true) {
+            showAlarm("LEVEL SAVED, NOT APPLIED", "Level offset " + Number(ramLevelOffset).toFixed(4)
+                      + " in is stored but the press refused the live correction. Run HOME to apply it.")
             return
         }
         showAlarm("ENCODER CORRECTION REJECTED", result === "BUSY"
