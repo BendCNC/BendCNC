@@ -138,13 +138,19 @@ RUN curl --fail --location --retry 5 \
 
 # OpenSSL TLS backend (https for in-app software updates). qtbase was built
 # without libssl-dev, leaving only the cert-only backend ("Protocol https is
-# unknown"). Reconfigure the cached qtbase tree and build just the plugin.
+# unknown"). Configure qtbase separately and build just the plugin.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libssl-dev \
     && rm -rf /var/lib/apt/lists/* \
-    && cmake /qt-build/qtbase -DFEATURE_openssl=ON -DFEATURE_openssl_runtime=ON \
-    && cmake --build /qt-build/qtbase --parallel 12 --target QTlsBackendOpenSSLPlugin \
-    && install -m 644 /qt-build/qtbase/plugins/tls/libqopensslbackend.so /opt/qt/plugins/tls/ \
+    && cmake -S /qt-src/qtbase -B /tmp/qtbase-tls -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/qt \
+        -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF \
+        -DFEATURE_eglfs=ON -DFEATURE_wayland_client=ON -DFEATURE_xcb=OFF -DFEATURE_opengl=ON \
+        -DFEATURE_openssl=ON -DFEATURE_openssl_runtime=ON \
+    && cmake --build /tmp/qtbase-tls --parallel 12 --target QTlsBackendOpenSSLPlugin \
+    && mkdir -p /opt/qt/plugins/tls \
+    && install -m 644 /tmp/qtbase-tls/plugins/tls/libqopensslbackend.so /opt/qt/plugins/tls/ \
+    && rm -rf /tmp/qtbase-tls \
     && test -f /opt/qt/plugins/tls/libqopensslbackend.so
 
 FROM ubuntu:22.04 AS build
