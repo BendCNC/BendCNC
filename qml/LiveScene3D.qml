@@ -147,11 +147,24 @@ Item {
         fingerNode.z = fingerEdgeZ1
         fingerNode2.z = fingerEdgeZ2
         fingerNode2.visible = fingerEdgeTwo
+        var latchedBefore = fingerLatchBend
         placeFingersOnEdge(frame)
         fingerEdgeZ1 = fingerNode.z
         fingerEdgeZ2 = fingerNode2.z
         fingerEdgeTwo = fingerNode2.visible
         clampFingersToTravel()
+        if (verboseLog && frame && fingerLatchBend !== latchedBefore) {
+            var pb = partModel.bounds
+            console.info("[live3d] fingers bend=" + frame.bendLabel
+                + " faceX=" + (frame.gaugeSeatFaceX !== undefined ? frame.gaugeSeatFaceX : frame.gaugeFaceX).toFixed(4)
+                + " R=" + frame.fingerContactR.toFixed(4) + " partX=" + (partModel.x / unitScale).toFixed(4)
+                + " partY=" + (partModel.y / unitScale).toFixed(4)
+                + " partMin=" + [pb.minimum.x, pb.minimum.y, pb.minimum.z].map(function(v) { return v.toFixed(3) })
+                + " partMax=" + [pb.maximum.x, pb.maximum.y, pb.maximum.z].map(function(v) { return v.toFixed(3) })
+                + " runs=" + JSON.stringify(fingerContactRuns)
+                + " z1=" + (fingerNode.z / unitScale).toFixed(3) + " z2=" + (fingerNode2.visible ? (fingerNode2.z / unitScale).toFixed(3) : "-")
+                + " mesh=" + fingerUsesMesh)
+        }
     }
     property real fingerEdgeZ1: 0
     property real fingerEdgeZ2: 0

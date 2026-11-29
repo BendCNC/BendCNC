@@ -136,6 +136,17 @@ RUN curl --fail --location --retry 5 \
     && rm -rf /qt-build/qtquick3d /qt-src/qtquick3d \
     && test -f /opt/qt/lib/libQt6Quick3D.so.$QT_VERSION
 
+# OpenSSL TLS backend (https for in-app software updates). qtbase was built
+# without libssl-dev, leaving only the cert-only backend ("Protocol https is
+# unknown"). Reconfigure the cached qtbase tree and build just the plugin.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libssl-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && cmake /qt-build/qtbase -DFEATURE_openssl=ON -DFEATURE_openssl_runtime=ON \
+    && cmake --build /qt-build/qtbase --parallel 12 --target QTlsBackendOpenSSLPlugin \
+    && install -m 644 /qt-build/qtbase/plugins/tls/libqopensslbackend.so /opt/qt/plugins/tls/ \
+    && test -f /opt/qt/plugins/tls/libqopensslbackend.so
+
 FROM ubuntu:22.04 AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -303,6 +314,7 @@ RUN sed -i 's/\r$//' \
     && test -f /package/runtime/usr/lib/aarch64-linux-gnu/libQt6CanvasPainter.so.6.11.2 \
     && test -f /package/runtime/usr/lib/aarch64-linux-gnu/qt6/plugins/platforms/libqeglfs.so \
     && test -f /package/runtime/usr/lib/aarch64-linux-gnu/qt6/plugins/platforms/libqwayland.so \
+    && test -f /package/runtime/usr/lib/aarch64-linux-gnu/qt6/plugins/tls/libqopensslbackend.so \
     && rm -rf /package/runtime/usr/lib/aarch64-linux-gnu/cmake \
         /package/runtime/usr/lib/aarch64-linux-gnu/pkgconfig \
     && find /package/runtime/usr/lib/aarch64-linux-gnu -maxdepth 1 -type f \
