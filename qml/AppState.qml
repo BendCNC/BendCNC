@@ -2767,6 +2767,16 @@ QtObject {
         const pending = encoderRereferencePending
         if (!pending || !machineControl)
             return false
+        if (pending.sent === true) {
+            // Firmware without $Z (e.g. BEND v1.3 builds before 2026-11-28) never answers {Z:}.
+            if (Date.now() - pending.sentAtMs > 3000) {
+                encoderRereferencePending = null
+                log("MANUAL", "Encoder re-reference: no {Z:} reply from the press within 3 s")
+                showAlarm("ENCODER CORRECTION NOT SUPPORTED",
+                          "The press firmware did not answer the encoder correction. Update the press firmware, or turn off Calibrate Without Home and use HOME.")
+            }
+            return false
+        }
         var blockers = []
         if (machineControl.pressConnected !== true) blockers.push("disconnected")
         if (String(machineControl.pressConnectionState || "") !== "READY")
@@ -2792,8 +2802,6 @@ QtObject {
             }
             return false
         }
-        if (pending.sent === true)
-            return false
         if (!machineControl.shiftEncoderReference(pending.y1, pending.y2)) {
             encoderRereferencePending = null
             const reason = String(machineControl.lastRejectReason || "WRITE_FAILED")
@@ -2804,7 +2812,8 @@ QtObject {
                 : "The press must be connected and idle.") + " Reason: " + reason + ". Calibrate again.")
             return false
         }
-        encoderRereferencePending = Object.assign({}, pending, { sent: true })
+        log("MANUAL", "Encoder re-reference sent: Y1 " + pending.y1.toFixed(4) + " Y2 " + pending.y2.toFixed(4) + " in")
+        encoderRereferencePending = Object.assign({}, pending, { sent: true, sentAtMs: Date.now() })
         return true
     }
     function handleEncoderReferenceShifted(result, offsetY1, offsetY2) {
