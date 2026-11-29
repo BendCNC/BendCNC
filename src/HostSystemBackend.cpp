@@ -551,7 +551,13 @@ void HostSystemBackend::handlePairingSocket(QTcpSocket *socket)
         disconnect(socket, &QTcpSocket::readyRead, this, nullptr);
         int status = 404;
         QByteArray reply = R"({"error":"not found"})";
-        if (head.startsWith("POST /v1/pair ")) {
+        if (head.startsWith("GET /v1/info ")) {
+            // Discovery for the CAD add-in auto-pair (no secrets).
+            status = 200;
+            reply = QJsonDocument(QJsonObject{{QStringLiteral("product"), QStringLiteral("BendCNC")},
+                                              {QStringLiteral("hostname"), QSysInfo::machineHostName()}})
+                        .toJson(QJsonDocument::Compact);
+        } else if (head.startsWith("POST /v1/pair ")) {
             reply = queuePairingRequest(socket, buffer->mid(headerEnd + 4, length), &status);
             if (status == 0)
                 return; // held open until the operator decides
@@ -590,6 +596,17 @@ QByteArray HostSystemBackend::queuePairingRequest(QTcpSocket *socket, const QByt
         connect(m_pairDecisionTimer, &QTimer::timeout, this, [this]() {
             finishPairingRequest(false, QStringLiteral("No answer on the press."));
         });
+    }
+    // Auto-pair: accepted without the popup only for a private-LAN PC while no
+    // PC is paired yet (fresh install/reflash). Otherwise the operator decides.
+    if (req.value(QStringLiteral("autoPair")).toBool() && m_pairedDevices.isEmpty()) {
+        const QHostAddress addr(socket->peerAddress().toIPv4Address());
+        if (addr.isPrivateUse() || addr.isLoopback()) {
+            finishPairingRequest(true, QString());
+            setPairMessage(QStringLiteral("%1 paired automatically (Unpair to revoke).").arg(label));
+            *status = 0;
+            return {};
+        }
     }
     m_pairDecisionTimer->start(kPairingDecisionMs);
     // PC closed the request (cancel): drop the popup without cooldown.
