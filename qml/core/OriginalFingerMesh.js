@@ -2,7 +2,7 @@
 // Exact STEP tessellation of the ORIGINAL back-gauge finger (inches, LEFT finger:
 // x = hinge 0 .. tip 4.0, y = height, z = width about station centre). The data
 // lives in the tooling assets (assets/Fingers/Original Finger Mesh.json, shipped
-// as .json.bct in public builds) and is loaded once through the caller's loadText.
+// as encrypted .bcg in public builds) and is loaded once through the caller's loadText.
 var positions = null
 var triangles = null
 var attempted = false

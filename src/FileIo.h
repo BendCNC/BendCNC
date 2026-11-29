@@ -67,12 +67,22 @@ public:
         return qUncompress(sized + plain);
     }
 
+    // Protected asset for a requested plain path: "<name>.bcg" (extension dropped,
+    // e.g. "Die.dxf" -> "Die.bcg"), or the legacy "<name>.dxf.bct".
+    static QString protectedAssetPath(const QString &path)
+    {
+        const int slash = path.lastIndexOf(QLatin1Char('/'));
+        const int dot = path.lastIndexOf(QLatin1Char('.'));
+        const QString bcg = (dot > slash ? path.left(dot) : path) + QStringLiteral(".bcg");
+        return QFile::exists(bcg) ? bcg : path + QStringLiteral(".bct");
+    }
+
     Q_INVOKABLE QString read(const QString &url) const
     {
         const QString path = toLocalPath(url);
         QFile f(path);
         if (!f.exists()) {
-            QFile p(path + QStringLiteral(".bct"));
+            QFile p(protectedAssetPath(path));
             if (!p.open(QIODevice::ReadOnly))
                 return QString();
             // Same newline handling as the QIODevice::Text read below.
@@ -155,7 +165,7 @@ public:
     Q_INVOKABLE bool exists(const QString &url) const
     {
         const QString path = toLocalPath(url);
-        return QFile::exists(path) || QFile::exists(path + QStringLiteral(".bct"));
+        return QFile::exists(path) || QFile::exists(protectedAssetPath(path));
     }
 
     Q_INVOKABLE bool copy(const QString &srcUrl, const QString &dstUrl) const
