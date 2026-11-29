@@ -22,6 +22,12 @@
 #include "FileIo.h"
 #include "DisplaySleepController.h"
 #include "HostSystemBackend.h"
+#include <QJsonArray>
+#include <QTimer>
+#include <QtNetwork/qtnetwork-config.h>
+#if QT_CONFIG(ssl)
+#include <QSslSocket>
+#endif
 #include "LicenseManager.h"
 #include "MachineFirmwareBackend.h"
 #include "MachineControlBackend.h"
@@ -385,6 +391,31 @@ int main(int argc, char *argv[])
                             response = invoked ? QJsonObject::fromVariantMap(result.toMap())
                                                : QJsonObject{{QStringLiteral("ok"), false},
                                                              {QStringLiteral("error"), QStringLiteral("UI_NOT_READY")}};
+                        } else if (command == QStringLiteral("app_update_check")) {
+                            // Same path as the Updates refresh button; replies after the
+                            // network round-trip settles (fixed wait, read-only).
+                            auto *host = qobject_cast<HostSystemBackend *>(
+                                engine->rootContext()->contextProperty(QStringLiteral("hostSystem")).value<QObject *>());
+                            if (!host) {
+                                response = {{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("HOST_NOT_READY")}};
+                            } else {
+                                host->checkForApplicationUpdates();
+                                QTimer::singleShot(10000, socket, [socket, host] {
+                                    const QJsonObject reply{
+                                        {QStringLiteral("ok"), host->updateCheckError().isEmpty()},
+                                        {QStringLiteral("updateCheckError"), host->updateCheckError()},
+                                        {QStringLiteral("updateAvailable"), host->applicationUpdateAvailable()},
+                                        {QStringLiteral("updateVersion"), host->applicationUpdateVersion()},
+                                        {QStringLiteral("currentVersion"), host->applicationVersion()},
+                                        {QStringLiteral("sslSupported"), QSslSocket::supportsSsl()},
+                                        {QStringLiteral("sslBackends"), QJsonArray::fromStringList(QSslSocket::availableBackends())},
+                                        {QStringLiteral("sslLibrary"), QSslSocket::sslLibraryVersionString()}};
+                                    socket->write(QJsonDocument(reply).toJson(QJsonDocument::Compact) + '\n');
+                                    socket->flush();
+                                    socket->disconnectFromServer();
+                                });
+                                return;
+                            }
                         } else if (ThcV51OwnerProtocol::handles(command)) {
                             response = ThcV51OwnerProtocol::dispatch(control, object);
                         } else if (ThcV53RemoteTuning::handles(command)) {

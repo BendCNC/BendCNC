@@ -54,7 +54,7 @@ if ! docker image inspect "$QT_IMAGE" >/dev/null 2>&1; then
         -t "$QT_IMAGE" -f "$CTX/deploy-arm64/Dockerfile" "$CTX"
 fi
 # Older cached Qt images lack the OpenSSL TLS backend (https updates fail).
-if ! docker run --rm --platform linux/arm64 "$QT_IMAGE" test -f /opt/qt/plugins/tls/libqopensslbackend.so; then
+if ! docker run --rm --platform linux/arm64 "$QT_IMAGE" sh -c 'test -f /opt/qt/include/QtNetwork/QSslPreSharedKeyAuthenticator && ! grep -rlq "^#include \"/qt-src/" /opt/qt/include/QtNetwork'; then
     echo "Adding OpenSSL TLS backend to $QT_IMAGE..."
     docker buildx build --platform linux/arm64 --load --build-arg QT_ARM_IMAGE="$QT_IMAGE" \
         -t "$QT_IMAGE" -f "$CTX/deploy-arm64/Dockerfile.qt-tls" "$CTX"

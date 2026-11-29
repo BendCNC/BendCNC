@@ -147,11 +147,15 @@ RUN apt-get update \
         -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF \
         -DFEATURE_eglfs=ON -DFEATURE_wayland_client=ON -DFEATURE_xcb=OFF -DFEATURE_opengl=ON \
         -DFEATURE_openssl=ON -DFEATURE_openssl_runtime=ON \
-    && cmake --build /tmp/qtbase-tls --parallel 12 --target QTlsBackendOpenSSLPlugin \
-    && mkdir -p /opt/qt/plugins/tls \
-    && install -m 644 /tmp/qtbase-tls/plugins/tls/libqopensslbackend.so /opt/qt/plugins/tls/ \
-    && rm -rf /tmp/qtbase-tls \
-    && test -f /opt/qt/plugins/tls/libqopensslbackend.so
+    && cmake --build /tmp/qtbase-tls --parallel 12 --target Network QTlsBackendOpenSSLPlugin
+# Install the SSL-enabled QtNetwork (lib + real headers) and the plugin.
+RUN cmake -P /tmp/qtbase-tls/src/network/cmake_install.cmake \
+    && cmake -P /tmp/qtbase-tls/src/plugins/tls/openssl/cmake_install.cmake \
+    && grep -q "QT_FEATURE_ssl 1" /opt/qt/include/QtNetwork/qtnetwork-config.h \
+    && test -f /opt/qt/include/QtNetwork/QSslPreSharedKeyAuthenticator \
+    && ! grep -rlq "^#include \"/qt-src/" /opt/qt/include/QtNetwork \
+    && test -f /opt/qt/plugins/tls/libqopensslbackend.so \
+    && rm -rf /tmp/qtbase-tls
 
 FROM ubuntu:22.04 AS build
 
