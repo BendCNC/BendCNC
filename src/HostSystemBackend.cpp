@@ -52,6 +52,7 @@ HostSystemBackend::HostSystemBackend(bool offlineValidation, QObject *parent)
         emit wifiNetworksChanged();
         refreshSystemLogs();
         if (QFileInfo(QStringLiteral("/usr/local/sbin/bendcnc-import-keys")).isExecutable()) {
+            restoreCadPairedKeys();
             refreshCadPairedDevices();
             startCadPairingListener();
         }
@@ -350,6 +351,57 @@ void HostSystemBackend::setPairMessage(const QString &message)
     emit cadPairingChanged();
 }
 
+// Copy of the paired CAD public keys ("<label> <base64>" per line) in the app's
+// state directory on /data. The helper's /etc file lives on the tmpfs root
+// overlay and can be lost on reboot/update; the kiosk re-adds missing keys at
+// startup. Public keys only, so the copy is not sensitive.
+static QString cadPairedKeysBackupPath()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+        + QStringLiteral("/cad_paired_keys");
+}
+
+static QStringList readCadPairedKeysBackup()
+{
+    QFile f(cadPairedKeysBackupPath());
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    return QString::fromLatin1(f.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+}
+
+static void writeCadPairedKeysBackup(const QStringList &lines)
+{
+    QDir().mkpath(QFileInfo(cadPairedKeysBackupPath()).absolutePath());
+    QSaveFile f(cadPairedKeysBackupPath());
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write((lines.join(QLatin1Char('\n')) + QLatin1Char('\n')).toLatin1());
+        f.commit();
+    }
+}
+
+void HostSystemBackend::restoreCadPairedKeys()
+{
+#ifdef Q_OS_LINUX
+    const QStringList backup = readCadPairedKeysBackup();
+    if (backup.isEmpty())
+        return;
+    const CommandResult listed = runBounded(QStringLiteral("/usr/bin/sudo"),
+                                            {QStringLiteral("-n"), kImportKeysHelper, QStringLiteral("list")}, 5000);
+    if (!listed.started || listed.exitCode != 0)
+        return;
+    const QStringList present = QString::fromUtf8(listed.out).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &line : backup) {
+        const QString label = line.section(QLatin1Char(' '), 0, 0);
+        const QString blob = line.section(QLatin1Char(' '), 1, 1);
+        if (label.isEmpty() || blob.isEmpty() || present.contains(label))
+            continue;
+        runBounded(QStringLiteral("/usr/bin/sudo"),
+                   {QStringLiteral("-n"), kImportKeysHelper, QStringLiteral("add"), label,
+                    QStringLiteral("ssh-ed25519"), blob}, 5000);
+    }
+#endif
+}
+
 void HostSystemBackend::refreshCadPairedDevices()
 {
 #ifdef Q_OS_LINUX
@@ -367,6 +419,8 @@ bool HostSystemBackend::revokeCadAccess(bool confirmed)
         return setError(QStringLiteral("Revoking CAD access requires confirmation."));
     const CommandResult r = runBounded(QStringLiteral("/usr/bin/sudo"),
                                        {QStringLiteral("-n"), kImportKeysHelper, QStringLiteral("clear")}, 5000);
+    if (r.started && r.exitCode == 0)
+        QFile::remove(cadPairedKeysBackupPath());
     refreshCadPairedDevices();
     if (!r.started || r.exitCode != 0)
         return setError(QStringLiteral("CAD access could not be revoked: %1")
@@ -434,6 +488,13 @@ void HostSystemBackend::finishPairingRequest(bool accepted, const QString &reaso
             reply = pairingError(&status, 500, QStringLiteral("Press could not store the key."));
             setPairMessage(QStringLiteral("Could not store the key of %1.").arg(pending.label));
         } else {
+            QStringList backup;
+            for (const QString &line : readCadPairedKeysBackup())
+                if (line.section(QLatin1Char(' '), 0, 0) != pending.label
+                    && line.section(QLatin1Char(' '), 1, 1) != pending.keyBlob)
+                    backup << line;
+            backup << pending.label + QLatin1Char(' ') + pending.keyBlob;
+            writeCadPairedKeysBackup(backup);
             QFile hostKey(QStringLiteral("/etc/ssh/ssh_host_ed25519_key.pub"));
             const QString hostKeyText = hostKey.open(QIODevice::ReadOnly)
                 ? QString::fromLatin1(hostKey.readAll()).section(QLatin1Char(' '), 0, 1).trimmed() : QString();

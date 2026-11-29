@@ -107,6 +107,7 @@ public:
     Q_INVOKABLE void acceptCadPairingRequest();
     Q_INVOKABLE void rejectCadPairingRequest();
     Q_INVOKABLE void refreshCadPairedDevices();
+    void restoreCadPairedKeys();
     Q_INVOKABLE bool revokeCadAccess(bool confirmed);
 
     Q_INVOKABLE void refreshWifi();
