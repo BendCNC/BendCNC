@@ -889,6 +889,9 @@ QtObject {
     property bool selectedBendNotTopMostWarning: selectedRunBend > 0
     property bool autoClampEnabled: false
     property bool bendRepressReleased: false
+    // SAFETY -> CLAMP needs a fresh pedal gesture (RUN Pedal Mode bend side).
+    property bool clampTapReleased: false
+    property bool clampTapDone: false
     property bool bendRepressDone: false
     property real autoClampDwellSec: 3.0
     readonly property bool autoClampDwellEnabled: autoClampDwellSec > 0
@@ -4690,6 +4693,7 @@ QtObject {
                         + backGaugeDieCompensationR(coordinate, selectedBend), speed)
             }
         } else if (executionPhase === P.SAFETY_CLEARANCE_POSITION_MOVE.name) {
+            clampTapDone = false
             if (leftSafetyJog || rightSafetyJog) {
                 physicalRunWaitAction = "RELEASE_PALM_SWITCHES"
                 runProgressSubtitle = runOperatorPrompt()
@@ -4715,15 +4719,18 @@ QtObject {
             accepted = machineControl.jogPress(startPosition, jogRamSpeed,
                                                retractToClearance ? "retract" : "safety")
         } else if (executionPhase === P.CLAMP_MATERIAL_MOVE.name) {
-            // Read the backend pedal bit directly: the QML mirror can lag the
-            // completion of a pedal-driven SAFETY jog (clamp rejected NOT READY).
-            if (bendJogPedal || (machineControl && machineControl.bendPedal)) {
-                physicalRunWaitAction = "RELEASE_PEDAL"
-                runProgressSubtitle = runOperatorPrompt()
-                return true
+            // Clamp only on a fresh pedal gesture: release (raw pedal AND latch,
+            // read from the backend since the QML mirror can lag), then 1TAP or
+            // 2TAP per RUN Pedal Mode. Before, a pedal still held from the
+            // SAFETY jog (raw input, latch clear) clamped straight away.
+            if (!clampTapDone) {
+                clampTapReleased = false
+                physicalRunWaitAction = "CLAMP_PEDAL_TAP"
+                return processPhysicalRunOperatorGate()
             }
             if (autoMeasureOnClampEnabled && !runAutoMeasureDone)
                 return beginRunAutoMeasure()
+            clampTapDone = false
             operation = "jog-clamp"
             accepted = machineControl.jogPress(clampPosition, bendRamSpeed, "clamp")
         } else if (executionPhase === P.BACK_GAUGE_BUMP_MOVE.name) {
@@ -5231,6 +5238,9 @@ QtObject {
             return "RELEASE SAFETY PALM SWITCHES TO CONTINUE"
         if (physicalRunWaitAction === "RELEASE_PEDAL")
             return "RELEASE FOOT PEDAL TO CONTINUE"
+        if (physicalRunWaitAction === "CLAMP_PEDAL_TAP")
+            return clampTapReleased ? pedalGesturePrompt(!runBendSingleTap()) + " TO CLAMP"
+                : "RELEASE FOOT PEDAL TO CLAMP"
         if (physicalRunWaitAction === "BEND_PEDAL_REPRESS")
             return bendRepressReleased ? "PRESS FOOT PEDAL TO BEND"
                 : "CLAMPED — RELEASE FOOT PEDAL, THEN PRESS TO BEND"
@@ -5293,6 +5303,22 @@ QtObject {
         }
         if (physicalRunWaitAction === "RELEASE_PEDAL"
                 && (bendJogPedal || (machineControl && machineControl.bendPedal))) {
+            runProgressSubtitle = runOperatorPrompt()
+            return true
+        }
+        if (physicalRunWaitAction === "CLAMP_PEDAL_TAP") {
+            var anyDown = physicalPedalActive || bendJogPedal
+                || (machineControl && machineControl.bendPedal)
+            if (!clampTapReleased) {
+                if (!anyDown)
+                    clampTapReleased = true
+            } else if (dwellPedalHeld()) {
+                physicalRunWaitAction = ""
+                clampTapDone = true
+                runProgressSubtitle = "PROCEEDING..."
+                log("RUN", "Pedal gesture: clamping")
+                return dispatchPhysicalRunPhase()
+            }
             runProgressSubtitle = runOperatorPrompt()
             return true
         }
