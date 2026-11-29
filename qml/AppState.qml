@@ -8231,7 +8231,13 @@ QtObject {
     }
 
     function runBendDirection(bend) {
-        var value = String(valueOr(bend, "direction", valueOr(bend, "bendDirection", valueOr(bend, "flangeDirection", "UP"))))
+        var value = String(valueOr(bend, "direction", valueOr(bend, "bendDirection", valueOr(bend, "flangeDirection", ""))))
+        if (value.length === 0) {
+            // Programs imported before `direction` was stored keep the CAD
+            // direction only in their notes: "Imported from CAD (<part>, DOWN)".
+            var m = /Imported from CAD \(.*, (UP|DOWN)\)/.exec(String(valueOr(bend, "notes", "")))
+            value = m ? m[1] : "UP"
+        }
         return value.length > 0 ? value.toUpperCase() : "UP"
     }
 
@@ -8271,7 +8277,7 @@ QtObject {
         var bend = selectedBend
         return "BG X " + (metricUnits ? (Number(bend.x || 0) * 25.4).toFixed(2) + " mm" : (bend.x || "0.0000") + "\"") + "  |  R "
             + (metricUnits ? (runBendRPosition(bend) * 25.4).toFixed(2) + " mm" : runBendRPosition(bend).toFixed(4) + "\"")
-            + "  |  DIR " + runBendDirection(bend) + "  |  " + runDieFaceStatus(bend)
+            + "  |  DIR " + runBendDirection(bend)
     }
 
     // createBendAction: optional `allBendRecords` is the full library bends array
@@ -9170,6 +9176,7 @@ QtObject {
                     // Collision-checked unfold plan: side of the die the part
                     // enters from (flip) and the gauged edge distance.
                     unfoldFlip: cadBend.unfoldFlip === true,
+                    direction: String(cadBend.dir || "UP").toUpperCase(),
                     // Planner tool frame is +X toward the backgauge; LIVE is
                     // +X toward the operator, so planned punches are drawn
                     // X-reflected unless the planner mounted them reversed.
