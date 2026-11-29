@@ -319,7 +319,7 @@ QtObject {
     // cannot slip over the edge. dx 0.972 = original STEP finger tongue tip (4.0) to
     // step face (3.028); see docs/backgauge-finger-original.md.
     // FLAT finger step face at 3.00 in -> dx 1.0.
-    readonly property real backGaugeFaceDx: backgaugeFingerStyle === "FLAT" ? 1.0 : 0.972
+    readonly property real backGaugeFaceDx: 1.0  // FLAT and ORIGINAL: both stop faces 1.000 in from the tip (corrected STEP)
     readonly property var backGaugeReferenceGeometry: ({
         G54: { dx: 0.0, dy: 0.0,   r: 0.0 },
         G55: { dx: backGaugeFaceDx, dy: 0.375, r: 0.0 },
