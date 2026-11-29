@@ -2677,8 +2677,11 @@ QtObject {
             if (!isFinite(plane) || plane > -0.05)
                 plane = -0.05
         }
+        // Standalone (Manual) seat uses the Constant Tonnage Hold target;
+        // the RUN tool-change seat stays at 1 T.
+        var seatTarget = standaloneSeatActive ? Number(tonnageHoldTarget) : 1.0
         if (!machineControl.startToolChangeSeat(bendRamSpeed, jogRamSpeed, plane,
-                                                toolChangeEqualForceSeat === true))
+                                                toolChangeEqualForceSeat === true, seatTarget))
             return false
         toolChangeState = "SEAT"
         return true
@@ -2708,7 +2711,7 @@ QtObject {
             showAlarm("SEAT REJECTED", "The press did not accept the seat command.")
             return false
         }
-        log("MANUAL", "Standalone seat armed" + (toolChangeEqualForceSeat ? " (equal tonnage)" : "") + "; hold the pedal")
+        log("MANUAL", "Standalone seat armed at " + Number(tonnageHoldTarget).toFixed(2) + " T" + (toolChangeEqualForceSeat ? " (equal tonnage)" : "") + "; hold the pedal")
         return true
     }
     // Ram leveling (firmware $L): mean Y1-Y2 over the accepted Calibrate
@@ -4664,6 +4667,8 @@ QtObject {
     }
 
     function runBendUsesBackGauge() {
+        if (selectedBend.backGaugeRefEdgeStopEnabled === false)
+            return false
         var ref = String(selectedBend.backGaugeRefEdgeStop || backGaugeCoordinateSystem || "G54").toUpperCase()
         return /^G5[4-9]$/.test(ref)
     }
@@ -6777,7 +6782,8 @@ QtObject {
             additionalRetractAfterBend: Number(valueOr(bend, "additionalRetractAfterBend", 0)),
             bendWidth: Number(valueOr(bend, "bendWidth", 0.1)),
             backGaugeRefEdgeStop: String(valueOr(bend, "backGaugeRefEdgeStop", "G54")),
-            backGaugeRefEdgeStopEnabled: valueOr(bend, "backGaugeRefEdgeStopEnabled", false) === true,
+            // Absent flag (CAD/planner bends) = gauged, same as RUN.
+            backGaugeRefEdgeStopEnabled: valueOr(bend, "backGaugeRefEdgeStopEnabled", true) !== false,
             backGaugeXPosition: Number(valueOr(bend, "backGaugeXPosition", 0)),
             backGaugeRPosition: Number(valueOr(bend, "backGaugeRPosition", 0)),
             backGaugeJogSpeed: Number(valueOr(bend, "backGaugeJogSpeed", 100)),

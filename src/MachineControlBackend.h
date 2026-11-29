@@ -302,7 +302,7 @@ public:
     Q_INVOKABLE bool heartbeatToolChangeTouch();
     Q_INVOKABLE bool startToolChangeMove(double target);
     Q_INVOKABLE bool startToolChangeSeat(double bendSpeed, double jogSpeed, double retractPlane,
-                                         bool equalForce = false);
+                                         bool equalForce = false, double target = 1.0);
     Q_INVOKABLE bool stopTonnageHold();
     Q_INVOKABLE bool armThcCommissioning(double targetTonnage, double speed, double floor);
     Q_INVOKABLE bool startThcCommissioning();

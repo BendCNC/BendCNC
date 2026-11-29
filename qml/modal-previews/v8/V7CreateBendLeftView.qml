@@ -51,7 +51,7 @@ Item {
     property var workingBends: []
     property bool hasUnsavedChanges: editing && (creatingNew || JSON.stringify(currentBend) !== JSON.stringify(editSnapshot))
     readonly property var nameEditor: bendNameEditor
-    readonly property bool backGaugeEnabled: currentBend.backGaugeRefEdgeStopEnabled === true
+    readonly property bool backGaugeEnabled: currentBend.backGaugeRefEdgeStopEnabled !== false
     readonly property bool overrideEnabled: currentBend.overrideFinalBendPositionEnabled === true
     readonly property var currentBend: editing
         ? draftBend

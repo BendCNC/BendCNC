@@ -2038,19 +2038,21 @@ bool MachineControlBackend::startToolChangeMove(double target)
 }
 
 bool MachineControlBackend::startToolChangeSeat(double bendSpeed, double jogSpeed,
-                                                double retractPlane, bool equalForce)
+                                                double retractPlane, bool equalForce,
+                                                double target)
 {
     const QString operation = QStringLiteral("tool-change-seat");
     if (!toolChangeSupported())
         return reject(QStringLiteral("press"), operation, CommandRejectionReason::CommandDisabled);
     if (!std::isfinite(bendSpeed) || !std::isfinite(jogSpeed) || !std::isfinite(retractPlane)
         || bendSpeed < 0.5 || bendSpeed > 15.0 || jogSpeed < 0.5 || jogSpeed > 15.0
-        || retractPlane < -4.0 || retractPlane > 0.0)
+        || retractPlane < -4.0 || retractPlane > 0.0
+        || !std::isfinite(target) || target < 0.1 || target > 30.0)
         return reject(QStringLiteral("press"), operation, CommandRejectionReason::InvalidArgument);
     // RUN-owned: unlike plain TH, SEAT does not require Manual mode.
     if (!admitPressMotion(operation)) return false;
     beginCommandOperation(QStringLiteral("press"), operation);
-    m_tonnageHoldTarget = 1.0;
+    m_tonnageHoldTarget = target;
     m_tonnageHoldApproachSpeed = bendSpeed;
     m_tonnageHoldJogSpeed = jogSpeed;
     m_pressCommandProgressObserved = false;
@@ -2060,8 +2062,11 @@ bool MachineControlBackend::startToolChangeSeat(double bendSpeed, double jogSpee
     emit pressStateChanged();
     m_pressCommandPhase = PressCommandPhase::NativeTonnageHold;
     m_tonnageHoldDoneAcknowledged = false;
-    const QByteArray frame = QStringLiteral("<TH:%1:%2,%3,%4>\n")
-        .arg(equalForce ? QStringLiteral("SEATEQ") : QStringLiteral("SEAT"))
+    // 1 T keeps the legacy 3-field frame (older firmware rejects a target).
+    const QString targetField = std::abs(target - 1.0) < 1e-6
+        ? QString() : QString::number(target, 'f', 2) + QLatin1Char(',');
+    const QByteArray frame = QStringLiteral("<TH:%1:%2%3,%4,%5>\n")
+        .arg(equalForce ? QStringLiteral("SEATEQ") : QStringLiteral("SEAT"), targetField)
         .arg(bendSpeed, 0, 'f', 3).arg(jogSpeed, 0, 'f', 3)
         .arg(retractPlane, 0, 'f', 4).toLatin1();
     if (!writePressCommand(frame, operation)) return false;
