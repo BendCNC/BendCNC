@@ -284,7 +284,14 @@ function compactBackgauge(bg) {
         contacts.push({ fingerId: String(f.fingerId || ""), used: f.used === true,
                         witness: f.witness ? { point: f.witness.point, bodyId: String(f.witness.bodyId || "") } : null });
     }
-    return { status: String(bg.status || ""), edgeXMm: edge,
+    // Upper finger: the edge stops on the upper face, which sits behind the
+    // lower stop face; the axis command is the lower stop face position.
+    var upper = bg.fingerReference === "upper";
+    var standOff = Number(bg.numericalStandOffMm) || 0;
+    var commandX = upper && bg.contact && isFinite(Number(bg.contact.lowerFaceX))
+        ? Number(bg.contact.lowerFaceX) - standOff : edge;
+    return { status: String(bg.status || ""), edgeXMm: edge, commandXMm: commandX,
+             fingerReference: upper ? "upper" : "lower",
              stationY: Array.isArray(bg.stationY) ? bg.stationY : [],
              contact: bg.contact || null, contacts: contacts,
              keyframes: Array.isArray(bg.keyframes) ? bg.keyframes : [],
@@ -504,7 +511,9 @@ function stageRows(baseRows, plan, copyRow) {
         if (stage.backgauge) {
             // The CAD file's references assume Fusion's order; the planner
             // measured the actual rear edge for this stroke in this order.
-            var gaugeIn = stage.backgauge.edgeXMm / MM_PER_IN;
+            var gaugeIn = (isFinite(stage.backgauge.commandXMm) ? stage.backgauge.commandXMm
+                                                                : stage.backgauge.edgeXMm) / MM_PER_IN;
+            row.unfoldFingerReference = stage.backgauge.fingerReference || "lower";
             row.referenceDistance = gaugeIn;
             row.processBgPosition = gaugeIn;
             row.bg = gaugeIn.toFixed(4);

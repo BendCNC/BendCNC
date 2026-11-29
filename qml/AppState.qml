@@ -1259,6 +1259,8 @@ QtObject {
     readonly property real manualStrokeDistance: Math.abs(manualEndRamPosition
                                                           - manualStartRamPosition)
     property real punchCoverageSideToleranceIn: 0.55
+    // Planner: rear flanges >= this (in) gauge on the upper finger; 0 = off.
+    property real upperFingerMinFlangeIn: 0.0
     property bool desktopFrameDeflectionCompensationEnabled: false
     property int jogHoldTimeoutSeconds: 300
     property int displaySleepMinutes: 0
@@ -1604,6 +1606,8 @@ QtObject {
             defaultBackGaugeCoordinateNames, settingsIo())
         if (isFinite(Number(model.punchCoverageSideToleranceIn)))
             punchCoverageSideToleranceIn = Math.min(0.75, Math.max(0, Number(model.punchCoverageSideToleranceIn)))
+        if (isFinite(Number(model.upperFingerMinFlangeIn)))
+            upperFingerMinFlangeIn = Math.min(40, Math.max(0, Number(model.upperFingerMinFlangeIn)))
         if (isFinite(Number(model.airTonnageThreshold)))
             airTonnageThreshold = Math.max(0, Math.min(12.5, Number(model.airTonnageThreshold)))
         tonnageProtectionEnabled = model.tonnageProtectionEnabled !== false
@@ -1740,6 +1744,10 @@ QtObject {
         } else if (key === "punchCoverageSideToleranceIn") {
             propertyName = "punchCoverageSideToleranceIn"
             maximum = 0.75
+            userSetting = false
+        } else if (key === "upperFingerMinFlangeIn") {
+            propertyName = "upperFingerMinFlangeIn"
+            maximum = 40
             userSetting = false
         } else if (key === "airTonnageThreshold") {
             propertyName = "airTonnageThreshold"
@@ -5725,6 +5733,8 @@ QtObject {
                 preference.seedSetups = seeds
         }
         preference.punchCoverageSideToleranceIn = punchCoverageSideToleranceIn
+        if (upperFingerMinFlangeIn > 0)
+            preference.upperFingerMinFlangeIn = upperFingerMinFlangeIn
         // Same key format as the Fusion add-in embeds: a mismatch forces a replan.
         return { preference: preference,
                  key: "tooling-v1|" + (preference.preferredPunchId || "") + "|" + (preference.preferredDieId || "") + orderKey }

@@ -686,6 +686,15 @@ Item {
                                 root.appState ? root.appState.punchCoverageSideToleranceIn : 0.0, 0, 2, "in", true)
                         }
 
+                        // Planner: rear flanges >= this rest on the upper finger ledge (0 = off).
+                        SettingNumericRow {
+                            title: qsTr("Distance for Upper Finger")
+                            desc: qsTr("Rear flanges this long or longer gauge on the upper finger (0 = lower only)")
+                            valueText: Units.len(root.appState ? root.appState.upperFingerMinFlangeIn : 0, root.metric, 3)
+                            onEditClicked: root.editNumeric("upperFingerMinFlangeIn", "Distance for Upper Finger",
+                                root.appState ? root.appState.upperFingerMinFlangeIn : 0.0, 0, 40, "in", true)
+                        }
+
                         Item { Layout.fillHeight: true }
                     }
                 }

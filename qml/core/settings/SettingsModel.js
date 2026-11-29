@@ -31,6 +31,7 @@ function defaultLocalSettings() {
         runPreviewDebugLogsEnabled: false,
         runPreviewDebugOverlaysEnabled: false,
         punchCoverageSideToleranceIn: 0.55,
+        upperFingerMinFlangeIn: 0.0,
         desktopFrameDeflectionCompensationEnabled: false,
         // Manual Calibrate / Measure: accept the average once stable instead
         // of always waiting for the fixed sample count (opt-in, for comparison).

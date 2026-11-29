@@ -57,6 +57,14 @@ QByteArray planOptions(const QVariantMap &preference, bool exploreAlternatives =
         {QStringLiteral("allowPartialBends"), true},
         {QStringLiteral("additionalRetractMm"), 6.35},
         {QStringLiteral("backgauge"), QJsonObject{{QStringLiteral("separationMm"), 100}, {QStringLiteral("centerYmm"), 0}}}};
+    // Settings > Backgauge "Upper finger min flange" (in): rear flanges at least
+    // this long rest on the upper finger ledge; 0 = always lower finger.
+    const double upperIn = preference.value(QStringLiteral("upperFingerMinFlangeIn")).toDouble(&ok);
+    if (ok && std::isfinite(upperIn) && upperIn > 0) {
+        QJsonObject bg = options.value(QStringLiteral("backgauge")).toObject();
+        bg.insert(QStringLiteral("upperFingerMinFlangeMm"), upperIn * 25.4);
+        options.insert(QStringLiteral("backgauge"), bg);
+    }
     // Material/thickness tooling preference: tried first, planner search is the fallback.
     for (const QString &key : {QStringLiteral("preferredPunchId"), QStringLiteral("preferredDieId")}) {
         const QString id = preference.value(key).toString();
