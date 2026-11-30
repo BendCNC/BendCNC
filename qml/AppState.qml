@@ -1978,6 +1978,7 @@ QtObject {
         resetManualMeasurementAcquisition("")
         clearManualMeasurementAcceptedSnapshot()
         calibrationLevelSkew = NaN
+        calibrationPendingRereference = null
         if (normalized === "CALIBRATION" && !offlineSimulationEnabled && machineControl)
             machineControl.queryRamLevelOffset()
         manualMeasurementStatus = normalized === "CALIBRATION"
@@ -2719,6 +2720,9 @@ QtObject {
     // Takes effect at the next HOME.
     property real ramLevelOffset: NaN      // firmware-reported, inches
     property real calibrationLevelSkew: NaN
+    // Calibrate-without-HOME encoder correction measured by the last
+    // calibration; applied only when the operator presses SAVE LEVEL.
+    property var calibrationPendingRereference: null
     property bool ramLevelSavePending: false
     readonly property bool ramLevelAvailable: !offlineSimulationEnabled && !manualMeasurementProcessActive
         && isFinite(calibrationLevelSkew)
@@ -2752,14 +2756,20 @@ QtObject {
         // re-reference ($Z): HOME later re-zeroes and latches the stored offset,
         // so the correction is never counted twice.
         var delta = calibrationLevelSkew
+        var correction = calibrationPendingRereference
         var applyNow = machineControl.pressHomed === true
         log("MANUAL", "Ram level offset Y2 " + ramLevelOffset.toFixed(4) + " -> " + next.toFixed(4)
             + " in (calibrated skew " + delta.toFixed(4) + "); "
             + (applyNow ? "applying now via encoder re-reference" : "HOME to apply"))
         ramLevelOffset = next
         calibrationLevelSkew = NaN
+        calibrationPendingRereference = null
         if (applyNow) {
-            encoderRereferencePending = { y1: 0, y2: delta, level: true, deadlineMs: Date.now() + 30000 }
+            // Calibrate without HOME: apply the full measured Y1/Y2 correction
+            // (its Y2-Y1 difference equals the saved skew); otherwise Y2 only.
+            encoderRereferencePending = correction
+                ? { y1: correction.y1, y2: correction.y2, level: true, deadlineMs: Date.now() + 30000 }
+                : { y1: 0, y2: delta, level: true, deadlineMs: Date.now() + 30000 }
             tryApplyEncoderRereference()
         } else {
             showPopup("LEVEL", "Level offset saved: " + next.toFixed(4) + " in. Run HOME to apply it.")
@@ -2849,6 +2859,7 @@ QtObject {
         }
         log("SETTINGS", "Ram level offset reset to 0; HOME to apply")
         calibrationLevelSkew = NaN
+        calibrationPendingRereference = null
         showPopup("LEVEL", "Level offset reset to 0.0000 in. Run HOME to apply it.")
         return true
     }
@@ -3478,10 +3489,11 @@ QtObject {
             // Known uniform piece under equal-ish load: averaged Y1-Y2 is the
             // ram skew relative to the tooling (operator saves it with SAVE LEVEL).
             if (rereference) {
-                // Opening unchanged; both encoders are corrected once the press is at rest.
-                calibrationLevelSkew = NaN
-                encoderRereferencePending = rereference
-                manualMeasurementStatus = "CALIBRATION COMPLETE · CORRECTING ENCODERS"
+                // Opening unchanged; the encoder correction is applied only by
+                // SAVE LEVEL (after the press is back at rest), never automatically.
+                calibrationLevelSkew = rereference.y2 - rereference.y1
+                calibrationPendingRereference = { y1: rereference.y1, y2: rereference.y2 }
+                manualMeasurementStatus = "CALIBRATION COMPLETE · PRESS SAVE LEVEL"
             } else {
                 if (independentRamTelemetryAvailable && manualMeasurementSkewSamples.length > 0)
                     calibrationLevelSkew = sampleArraySum(manualMeasurementSkewSamples)
