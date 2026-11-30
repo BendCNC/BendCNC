@@ -2790,6 +2790,8 @@ QtObject {
             }
             return false
         }
+        if (pending.notBeforeMs && Date.now() < pending.notBeforeMs)
+            return false
         var blockers = []
         if (machineControl.pressConnected !== true) blockers.push("disconnected")
         if (String(machineControl.pressConnectionState || "") !== "READY")
@@ -2832,6 +2834,15 @@ QtObject {
     function handleEncoderReferenceShifted(result, offsetY1, offsetY2) {
         const pending = encoderRereferencePending
         encoderRereferencePending = null
+        // The firmware can still be settling right after a hold/TH ends while
+        // the app already sees IDLE ({Z:BUSY} 160 ms after TH:DONE on
+        // 2026-11-30). Nothing was applied, so retry until the deadline.
+        if (String(result) === "BUSY" && pending && Date.now() < pending.deadlineMs) {
+            log("MANUAL", "Encoder re-reference BUSY; retrying")
+            encoderRereferencePending = Object.assign({}, pending,
+                { sent: false, notBeforeMs: Date.now() + 1000 })
+            return
+        }
         if (String(result) === "OK") {
             log("MANUAL", "Encoders re-referenced" + (pending ? " by Y1 " + pending.y1.toFixed(4)
                 + " Y2 " + pending.y2.toFixed(4) : "") + " in; offsets since HOME Y1 "
