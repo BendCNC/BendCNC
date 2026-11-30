@@ -3449,18 +3449,22 @@ QtObject {
                     + manualKnownPieceThickness - currentOpening
                 const d1 = expected - (mean + skew / 2)
                 const d2 = expected - (mean - skew / 2)
-                if (!isFinite(d1) || !isFinite(d2) || Math.abs(d1) > 0.100 || Math.abs(d2) > 0.100) {
+                if (!isFinite(d1) || !isFinite(d2) || Math.abs(skew) > 0.100) {
                     manualMeasurementStatus = "CALIBRATION REJECTED"
                     showAlarm("CORRECTION OUT OF RANGE", "Y1 " + d1.toFixed(4) + " / Y2 " + d2.toFixed(4)
                               + " in exceeds 0.100 in. Check the tooling, the piece thickness and the opening.")
                     Qt.callLater(finishManualMeasurementProcess)
                     return false
                 }
-                rereference = { y1: d1, y2: d2, deadlineMs: Date.now() + 30000 }
-                dieTop = expected - manualKnownPieceThickness
+                // The known piece defines the opening (APPLY OPENING) from the
+                // measured mean; the encoders take only the Y1/Y2 split
+                // (SAVE LEVEL). Shifting both by the mean error instead hid a
+                // wrong opening and left MEASURE results wrong (2026-11-30).
+                rereference = { y1: -skew / 2, y2: skew / 2, deadlineMs: Date.now() + 30000 }
                 log("MANUAL", "Calibrate without HOME: expected contact " + expected.toFixed(4)
                     + " in, measured Y1 " + (mean + skew / 2).toFixed(4) + " Y2 " + (mean - skew / 2).toFixed(4)
-                    + "; correction Y1 " + d1.toFixed(4) + " Y2 " + d2.toFixed(4) + " in after release")
+                    + "; opening from mean (error " + (expected - mean).toFixed(4)
+                    + "), level Y1 " + (-skew / 2).toFixed(4) + " Y2 " + (skew / 2).toFixed(4) + " in")
             }
             const previous = userSettingsModel.manualDieTopCalibration
             // Contact Y = punchH + dieH + t - opening (BendCalculator start
@@ -3469,8 +3473,7 @@ QtObject {
             const tooling = manualCalibrationToolingValid
             const opening = tooling
                 ? manualCalibrationPunchHeight + manualCalibrationDieHeight - dieTop : NaN
-            // Re-reference mode records the corrected contact reference.
-            const contactPosition = rereference ? dieTop + manualKnownPieceThickness : mean
+            const contactPosition = mean
             const next = {
                 value: dieTop,
                 unit: "INCH",
@@ -3500,11 +3503,11 @@ QtObject {
             // Known uniform piece under equal-ish load: averaged Y1-Y2 is the
             // ram skew relative to the tooling (operator saves it with SAVE LEVEL).
             if (rereference) {
-                // Opening unchanged; the encoder correction is applied only by
+                // Opening via APPLY OPENING; the level split is applied only by
                 // SAVE LEVEL (after the press is back at rest), never automatically.
                 calibrationLevelSkew = rereference.y2 - rereference.y1
                 calibrationPendingRereference = { y1: rereference.y1, y2: rereference.y2 }
-                manualMeasurementStatus = "CALIBRATION COMPLETE · PRESS SAVE LEVEL"
+                prepareManualCalibrationOpening(opening)
             } else {
                 if (independentRamTelemetryAvailable && manualMeasurementSkewSamples.length > 0)
                     calibrationLevelSkew = sampleArraySum(manualMeasurementSkewSamples)
