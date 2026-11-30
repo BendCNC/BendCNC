@@ -60,8 +60,11 @@ Item {
     property real jogStepVal: appState && isFinite(Number(appState.jogStep)) ? Number(appState.jogStep) : 0.0100
     property bool jogContinuous: appState ? appState.backGaugeContinuousJog : false
     property real jogSpeedVal: appState && isFinite(Number(appState.jogSpeed)) ? Number(appState.jogSpeed) : 100.0
-    property bool nativeMm: appState ? appState.backGaugeUnit === "MILLIMETER" : false
-    property bool metric: appState ? appState.metricUnits === true : nativeMm
+    // Back-gauge values are canonical inches end-to-end (backend emits G20);
+    // mm is a display/entry conversion only.
+    readonly property bool nativeMm: false
+    property bool metric: appState ? (appState.metricUnits === true
+        || appState.backGaugeUnit === "MILLIMETER") : false
     readonly property real dispFactor: (metric ? 25.4 : 1.0) / (nativeMm ? 25.4 : 1.0)
     function dl(v) { return Number(v) * dispFactor }
     function nl(v) { return Number(v) / dispFactor }
@@ -1534,7 +1537,7 @@ Item {
                                         anchors.leftMargin: 6
                                         anchors.rightMargin: 6
                                         Text {
-                                            text: root.jogSpeedVal.toFixed(1)
+                                            text: root.ds(root.jogSpeedVal).toFixed(1)
                                             color: root.ink
                                             font.pixelSize: 11
                                             font.bold: true
@@ -1665,7 +1668,7 @@ Item {
                                         anchors.rightMargin: 8
                                         Text { text: "TARGET X:"; color: root.blueAccent; font.pixelSize: 11; font.bold: true }
                                         Text {
-                                            text: root.targetX.toFixed(4)
+                                            text: root.dl(root.targetX).toFixed(root.metric ? 2 : 4)
                                             color: root.ink
                                             font.pixelSize: 14
                                             font.bold: true
@@ -1703,7 +1706,7 @@ Item {
                                         anchors.rightMargin: 8
                                         Text { text: "TARGET R:"; color: root.purpleAccent; font.pixelSize: 11; font.bold: true }
                                         Text {
-                                            text: root.targetR.toFixed(4)
+                                            text: root.dl(root.targetR).toFixed(root.metric ? 2 : 4)
                                             color: root.ink
                                             font.pixelSize: 14
                                             font.bold: true

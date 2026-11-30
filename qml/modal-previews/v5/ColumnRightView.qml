@@ -121,8 +121,7 @@ Item {
             positionAvailable: appState ? appState.backGaugePositionAvailable : false
             posX: appState ? appState.backGaugeX : 0.0000
             posR: appState ? appState.backGaugeR : 0.0000
-            bgUnit: appState ? (appState.backGaugeUnit === "MILLIMETER"
-                || appState.backGaugeUnit === "MM" || appState.unit === "mm" ? "mm" : "in") : "in"
+            bgUnit: "in" // backend positions are always inches
             metric: appState ? appState.metricUnits === true : false
         }
         OpenMeasurementButton {

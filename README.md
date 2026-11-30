@@ -241,3 +241,8 @@ GNU General Public License as published by the Free Software Foundation, either 
 License, or (at your option) any later version. See [LICENSE](LICENSE).
 
 Bundled fonts (Fira Sans, Noto) are licensed under the SIL Open Font License.
+
+## Back gauge units
+
+Back-gauge positions, jog step, jog speed and SET values are canonical inches end-to-end. The native backend always emits G20 and scales GRBL reports by ``. Selecting MILLIMETER (or metric units) only converts display and keyboard entry (mm -> in before any command). Since 1.0.61; before that, a MILLIMETER setting sent mm numbers as G20 inches.
+

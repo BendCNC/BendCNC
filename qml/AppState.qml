@@ -1596,16 +1596,18 @@ QtObject {
         backGaugeUnit = String(model.currentUnit || "INCH").toUpperCase() === "MILLIMETER"
             ? "MILLIMETER" : "INCH"
         if (model.backGaugeJogStep) {
-            var loadedStep = backGaugeUnit === "INCH"
+            // Back-gauge positions, steps and speeds are canonical inches
+            // (backend always emits G20); backGaugeUnit is display only.
+            var loadedStep = isFinite(Number(model.backGaugeJogStep.inchesValue))
                 ? Number(model.backGaugeJogStep.inchesValue)
-                : Number(model.backGaugeJogStep.millimetersValue)
+                : Number(model.backGaugeJogStep.millimetersValue) / 25.4
             if (isFinite(loadedStep))
                 jogStep = loadedStep
         }
         if (model.backGaugeJogSpeed) {
-            var loadedSpeed = backGaugeUnit === "INCH"
+            var loadedSpeed = isFinite(Number(model.backGaugeJogSpeed.inchesValue))
                 ? Number(model.backGaugeJogSpeed.inchesValue)
-                : Number(model.backGaugeJogSpeed.millimetersValue)
+                : Number(model.backGaugeJogSpeed.millimetersValue) / 25.4
             if (isFinite(loadedSpeed))
                 jogSpeed = loadedSpeed
         }
@@ -7565,8 +7567,8 @@ QtObject {
         backGaugeContinuousJog = continuous === true
         if (!backGaugeContinuousJog)
             jogStep = Math.max(backGaugeMinJogStep, Math.min(backGaugeMaxJogStep, numeric))
-        var inchValue = backGaugeUnit === "INCH" ? jogStep : jogStep / 25.4
-        var mmValue = backGaugeUnit === "MILLIMETER" ? jogStep : jogStep * 25.4
+        var inchValue = jogStep
+        var mmValue = jogStep * 25.4
         persistLocalSetting("backGaugeJogStep", { millimetersValue: mmValue, inchesValue: inchValue })
         persistLocalSetting("backGaugeContinuousJog", backGaugeContinuousJog)
         log("BACK GAUGE", backGaugeContinuousJog ? "Continuous jog enabled" : "Jog step " + jogStep.toFixed(4))
@@ -7578,8 +7580,8 @@ QtObject {
         if (!isFinite(numeric))
             return false
         jogSpeed = Math.max(backGaugeMinJogSpeed, Math.min(backGaugeMaxJogSpeed, numeric))
-        var inchValue = backGaugeUnit === "INCH" ? jogSpeed : jogSpeed / 25.4
-        var mmValue = backGaugeUnit === "MILLIMETER" ? jogSpeed : jogSpeed * 25.4
+        var inchValue = jogSpeed
+        var mmValue = jogSpeed * 25.4
         persistLocalSetting("backGaugeJogSpeed", { millimetersValue: mmValue, inchesValue: inchValue })
         log("BACK GAUGE", "Jog speed " + jogSpeed.toFixed(3))
         return true
@@ -7763,9 +7765,9 @@ QtObject {
         backGaugeActiveDirection = axis + (direction > 0 ? "+" : "-")
         backGaugeStatus = "JOG"
         backGaugeLastCommands = [backGaugeContinuousJog
-            ? BackGauge.jogCommand(backGaugeUnit, backGaugeCoordinateSystem,
+            ? BackGauge.jogCommand("INCH", backGaugeCoordinateSystem,
                 axis === "X" ? "X" : "Y", direction * jogStep, jogSpeed)
-            : BackGauge.bumpCommand(backGaugeUnit, backGaugeCoordinateSystem,
+            : BackGauge.bumpCommand("INCH", backGaugeCoordinateSystem,
                 axis === "X" ? "X" : "Y", direction * jogStep, jogSpeed)]
         applyBackGaugeJogIncrement(axis, direction)
         log("BACK GAUGE", backGaugeActiveDirection + (backGaugeContinuousJog ? " continuous jog" : " jog step " + jogStep.toFixed(4)))
@@ -7791,7 +7793,7 @@ QtObject {
         if (!offlineSimulationEnabled)
             return false
         var commands = backGaugeLastCommands.slice()
-        commands.push(BackGauge.jogCommand(backGaugeUnit, backGaugeCoordinateSystem,
+        commands.push(BackGauge.jogCommand("INCH", backGaugeCoordinateSystem,
             axis === "X" ? "X" : "Y", direction * jogStep, jogSpeed))
         backGaugeLastCommands = commands
         applyBackGaugeJogIncrement(axis, direction)
@@ -7849,7 +7851,7 @@ QtObject {
             }
             return machineControl.moveModule(targetX, targetR, jogSpeed)
         }
-        backGaugeLastCommands = BackGauge.moveToCommands(backGaugeUnit, backGaugeCoordinateSystem,
+        backGaugeLastCommands = BackGauge.moveToCommands("INCH", backGaugeCoordinateSystem,
             backGaugeX, targetX, targetR, jogSpeed)
         var offset = backGaugeOffset()
         backGaugeMachineX = targetX + Number(offset.x || 0)
