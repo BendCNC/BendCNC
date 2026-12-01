@@ -318,7 +318,8 @@ if(NOT ANDROID AND EXISTS "${BENDCNC_TOOLING_ASSET_DIR}/Punches")
                     "$<TARGET_FILE_DIR:prototype>/assets/${_dir}")
         endif()
     endforeach()
-    file(GLOB _bendcnc_finger_dxfs "${BENDCNC_TOOLING_ASSET_DIR}/Finger *.dxf*")
+    file(GLOB _bendcnc_finger_dxfs "${BENDCNC_TOOLING_ASSET_DIR}/Finger *.dxf*"
+        "${BENDCNC_TOOLING_ASSET_DIR}/Finger *.bcg")
     if(_bendcnc_finger_dxfs)
         add_custom_command(TARGET prototype POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${_bendcnc_finger_dxfs}
