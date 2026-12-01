@@ -1,21 +1,38 @@
 # BendCNC
 
-Operator HMI for the **Titan 25T** CNC hydraulic press brake, written in **Qt 6 / QML / C++**.
-
-The same code base runs on:
-
-- the machine panel — ARM64 Linux single-board computer (e.g. Orange Pi 3B) with a touch screen,
-- Windows / Linux PCs — for offline programming and simulation,
-- Android tablets — USB serial to the controller.
-
-It talks to the [BendCNC machine firmware](https://github.com/BendCNC/machine-firmware) over a
-serial port and imports parts exported by the
-[BendCNC Fusion add-in](https://github.com/BendCNC/fusion-addin).
+BendCNC is the operator HMI for the **Titan 25T** CNC hydraulic press brake, written in
+**Qt 6 / QML / C++**. One code base runs on the machine panel (an ARM64 Linux single-board
+computer such as the Orange Pi 3B with a touch screen), on Windows / Linux PCs for offline
+programming and simulation, and on Android tablets connected to the controller over USB serial.
 
 > ⚠️ **SAFETY WARNING**
 > This software commands a hydraulic press brake. Use it only with the machine's hardware
 > safety systems in place. You use this software entirely at your own risk (see the GPL-3.0
 > "no warranty" clauses).
+
+## Part of the BendCNC ecosystem
+
+| Repository | Role |
+|---|---|
+| **[BendCNC](https://github.com/BendCNC/BendCNC)** (this repo) | Qt/QML operator HMI |
+| [machine-firmware](https://github.com/BendCNC/machine-firmware) | Press controller firmware (Arduino UNO R4 Minima); the HMI talks to it over a serial port |
+| [sequence-planner](https://github.com/BendCNC/sequence-planner) | Bend-sequence planner, included here as the `sequence-planner/` git submodule |
+| [fusion-addin](https://github.com/BendCNC/fusion-addin) | Autodesk Fusion add-in that exports `.bend` parts imported by this app |
+
+## Table of contents
+
+- [Features](#features)
+- [Repository layout](#repository-layout)
+- [Requirements](#requirements)
+- [Building](#building)
+- [Running](#running)
+- [Configuration](#configuration)
+- [Tests](#tests)
+- [Release and deployment](#release-and-deployment)
+- [Versioning](#versioning)
+- [Troubleshooting / FAQ](#troubleshooting--faq)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
@@ -34,10 +51,12 @@ serial port and imports parts exported by the
   firmware seat as the RUN tool change, sent as `TH:SEATEQ` when Settings → Tool Change: Equal
   Tonnage Seat (Experimental) is on (Settings → DISPLAY). Requires Manual enabled with the press
   homed and idle.
-- Tool change TOUCH backoff: 0.010 in (default, same as ADVANCE contact release) or 0.100 in. Requires firmware 1.0.48.
+- **Tool change TOUCH backoff** — 0.010 in (default, same as ADVANCE contact release) or
+  0.100 in. Requires firmware 1.0.48 or newer.
 - **Ram level** — in Calibrate (known uniform piece spanning the full tooling length), after
   the calibration completes **SAVE LEVEL** adds the averaged Y1−Y2 of the accepted samples to the
-  Y2 offset in controller EEPROM (firmware `$L=`, max ±0.100 in). Takes effect at the next HOME. Settings shows the stored offset and **RESET** sets it back to 0 (also at the next HOME).
+  Y2 offset in controller EEPROM (firmware `$L=`, max ±0.100 in). Takes effect at the next HOME.
+  Settings shows the stored offset and **RESET** sets it back to 0 (also at the next HOME).
 - **CAD import** — open `.bend` files from the Fusion add-in; automatic bend sequence,
   orientation and gauging. Search, new folder and rename open the on-screen keyboard.
 - **On-screen keyboard** — shown in an overlay layer, above modal dialogs.
@@ -45,6 +64,13 @@ serial port and imports parts exported by the
 - **Firmware** — firmware version check / update from the panel.
 - **Simulation mode** — without a press connected the app runs in simulation, so every screen can
   be used on a PC.
+
+### Back-gauge units
+
+Back-gauge positions, jog step, jog speed and SET values are canonical inches end-to-end. The
+native backend always emits G20 and scales GRBL reports accordingly. Selecting MILLIMETER (or
+metric units) only converts display and keyboard entry (mm → in before any command). This applies
+since 1.0.61; before that, a MILLIMETER setting sent mm numbers as G20 inches.
 
 ---
 
@@ -61,12 +87,17 @@ serial port and imports parts exported by the
 | `src/UnfoldSequencePlanner.*` | Bridge to the bend-sequence planner |
 | `sequence-planner/` | Git submodule: [BendCNC/sequence-planner](https://github.com/BendCNC/sequence-planner) |
 | `src/PressTelemetryRecorder.*`, `src/RunFrameTiming.*` | Telemetry recording and frame timing |
-| `src/LicenseManager.*` | Optional license client (disabled by default, see below) |
+| `src/LicenseManager.*` | Optional license client (disabled by default, see [Build options](#build-options)) |
 | `qml/` | All views (`*View.qml`), popups and `AppState.qml` |
 | `qml/core/` | Pure-JS engines: sheet-metal fold solver, pose graph, sequence mapping |
 | `qml/data/current/` | Initial (empty) catalogs and settings |
 | `qml/fonts/`, `qml/icons/`, `assets/` | Fonts and images |
 | `viewer3d/` | Stand-alone 3D scene viewer (`unfold3d_viewer`) |
+| `setup/` | Installer app and `bendcnc-install.sh` |
+| `setup.ps1`, `setup.sh` | CAD-import runtime setup (Python, Node.js, submodule) |
+| `deploy/arm64/` | ARM64 cross build (Docker) and panel helper scripts |
+| `deploy/kiosk-image/` | Orange Pi 3B kiosk SD-image build and verification scripts |
+| `deploy/firmware/` | Firmware images shipped with the panel image |
 | `tests/` | Qt Quick Test (`tst_*.qml`) and C++ unit tests (`tst_*.cpp`) |
 | `cmake/`, `tools/feature-guard.txt` | Build-time feature regression guard |
 
@@ -163,6 +194,9 @@ cmake -S . -B build-arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build-arm64 --target prototype
 ```
 
+A Docker-based cross build is also provided (Linux/WSL2 with Docker), see
+[Release and deployment](#release-and-deployment).
+
 On a kiosk panel without a desktop, run with `-platform eglfs` (or `linuxfb`), for example
 `QT_QPA_PLATFORM=eglfs ./prototype`.
 
@@ -198,6 +232,8 @@ directory (manifest, icons) can be passed with `-DBENDCNC_ANDROID_PACKAGE_DIR=<d
   The app starts with empty tool, material and program catalogs; add your punches, dies and
   materials in **Tools** / **Settings**.
 
+## Configuration
+
 ### Environment variables
 
 | Variable | Purpose |
@@ -207,6 +243,9 @@ directory (manifest, icons) can be passed with `-DBENDCNC_ANDROID_PACKAGE_DIR=<d
 | `BENDCNC_UNFOLD_BUDGET_MS` | Time budget for the planner |
 | `BENDCNC_FIRMWARE_CATALOG_DIR`, `BENDCNC_FIRMWARE_UPDATES` | Location / enablement of firmware update images |
 | `BENDCNC_QT_HOME` | Override the data directory |
+
+In-app settings (units, speeds, safety, serial port, display sleep, Wi-Fi, tool-change options)
+are edited in the **Settings** screen.
 
 ---
 
@@ -223,10 +262,45 @@ every build and fails if a required feature marker disappears from the sources.
 
 ---
 
-## Related projects
+## Release and deployment
 
-- [machine-firmware](https://github.com/BendCNC/machine-firmware) — press controller firmware (Arduino UNO R4)
-- [fusion-addin](https://github.com/BendCNC/fusion-addin) — Autodesk Fusion add-in that exports `.bend` files
+The Orange Pi 3B kiosk image and the ARM64 app bundle are built with the scripts in `deploy/`
+(Linux/WSL2 with Docker). See [deploy/README.md](deploy/README.md) for the full procedure,
+first-boot credentials and the read-only root filesystem layout. In short:
+
+```bash
+bash deploy/arm64/build-arm64.sh out-arm64                       # ARM64 app bundle (cross build in Docker)
+LICENSING=OFF bash deploy/arm64/build-arm64.sh out-arm64         # unlicensed build
+bash deploy/kiosk-image/build-image.sh bendcnc-base.img out-arm64/bendcnc-qt-arm64.tar out
+```
+
+The panel image ships the BendCNC press firmware (`deploy/firmware/bendcnc-v1.3.bin`, built from
+machine-firmware env `v53_smooth_level`) plus the original factory firmware v1.1 for rollback.
+
+## Versioning
+
+Releases use calendar versions **`YY.MM.DD.N`**: `26.11.30.1` is the first release published on
+2026-11-30, and `N` increments for each additional release published the same day. The app version
+is the CMake `project(... VERSION ...)` in `CMakeLists.txt` (currently **26.11.30.1**) and is shown
+in the dashboard / About screen. The matching machine firmware is published as `26.11.30.1`; it
+still answers the protocol identity `[BENDCNC v1.3]`. Releases before this scheme used `1.0.x`
+(e.g. the `1.0.61` back-gauge units change above).
+
+---
+
+## Troubleshooting / FAQ
+
+- **The app shows simulation although the press is connected.** Choose the correct serial port in
+  **Settings** (115200 baud). On Linux add your user to `dialout` and log in again.
+- **CAD import does not plan a sequence.** Initialize the submodule (`git submodule update --init`),
+  run `setup.ps1` / `setup.sh`, or set `BENDCNC_UNFOLD_DIR` and `UNFOLD_PYTHON` to a planner folder
+  and a Python with Shapely.
+- **`prototype.exe` does not start on Windows (missing DLLs).** Run `windeployqt --qmldir qml`
+  on the executable, as shown in [Windows (MinGW)](#windows-mingw).
+- **Build fails with a feature-guard error.** A required feature marker listed in
+  `tools/feature-guard.txt` disappeared from the sources; restore the feature or update the guard
+  deliberately.
+- **Kiosk panel shows nothing.** Run with `QT_QPA_PLATFORM=eglfs` (or `linuxfb`).
 
 ## Contributing
 
@@ -242,8 +316,3 @@ GNU General Public License as published by the Free Software Foundation, either 
 License, or (at your option) any later version. See [LICENSE](LICENSE).
 
 Bundled fonts (Fira Sans, Noto) are licensed under the SIL Open Font License.
-
-## Back gauge units
-
-Back-gauge positions, jog step, jog speed and SET values are canonical inches end-to-end. The native backend always emits G20 and scales GRBL reports by ``. Selecting MILLIMETER (or metric units) only converts display and keyboard entry (mm -> in before any command). Since 1.0.61; before that, a MILLIMETER setting sent mm numbers as G20 inches.
-
