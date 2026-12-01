@@ -71,7 +71,7 @@ bool isValidatedToolChangeFrame(const QString &text)
     if (text == QStringLiteral("<TCH?>\n"))
         return true;
     static const QRegularExpression touchPattern(QStringLiteral(
-        "\\A<THC:TOUCH:(0\\.125|0\\.250),(-[0-9]\\.[0-9]{4})>\\n\\z"));
+        "\\A<THC:TOUCH:(0\\.010|0\\.100),(-[0-9]\\.[0-9]{4})>\\n\\z"));
     static const QRegularExpression movePattern(QStringLiteral(
         "\\A<THC:MOVE:(-[0-9]\\.[0-9]{4})>\\n\\z"));
     static const QRegularExpression seatPattern(QStringLiteral(
