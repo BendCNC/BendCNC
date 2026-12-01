@@ -5391,6 +5391,17 @@ QtObject {
         return physicalPedalActive ? "HOLD FOOT PEDAL" : "PRESS AND HOLD FOOT PEDAL"
     }
 
+    // A quick release/re-press can arrive while the controller is still
+    // settling from the previous jog (state not yet IDLE or a stale frame).
+    // Keep waiting on the gesture instead of dispatching into a NOT_READY
+    // rejection that fails the whole RUN (2026-11-30, bend 4).
+    function pressIdleForRunMotion() {
+        return !!machineControl && machineControl.pressReady
+            && machineControl.pressTelemetryFresh
+            && !machineControl.pressOperationActive
+            && machineControl.pressMachineState === "IDLE"
+    }
+
     function processPhysicalRunOperatorGate() {
         if (!runActive || physicalRunCommandPending || physicalRunWaitAction === "")
             return false
@@ -5410,7 +5421,7 @@ QtObject {
             if (!clampTapReleased) {
                 if (!anyDown)
                     clampTapReleased = true
-            } else if (dwellPedalHeld()) {
+            } else if (dwellPedalHeld() && pressIdleForRunMotion()) {
                 physicalRunWaitAction = ""
                 clampTapDone = true
                 runProgressSubtitle = "PROCEEDING..."
@@ -5427,7 +5438,7 @@ QtObject {
             if (!bendRepressReleased) {
                 if (!held && !bendJogPedal)
                     bendRepressReleased = true
-            } else if (held) {
+            } else if (held && pressIdleForRunMotion()) {
                 physicalRunWaitAction = ""
                 bendRepressDone = true
                 runProgressSubtitle = "PROCEEDING..."
