@@ -3276,7 +3276,7 @@ Item {
 
                 Text { text: "BACKOFF"; color: "#A8A29E"; font.bold: true; font.pixelSize: 11 }
                 Repeater {
-                    model: [0.125, 0.25]
+                    model: [0.01, 0.1]
                     Rectangle {
                         required property var modelData
                         readonly property bool chosen: !!appState && Math.abs(appState.toolChangeBackoff - modelData) < 1e-9

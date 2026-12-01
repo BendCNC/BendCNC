@@ -1977,7 +1977,7 @@ bool MachineControlBackend::startToolChangeTouch(double backoff, double floor)
     const QString operation = QStringLiteral("tool-change-touch");
     if (!toolChangeSupported())
         return reject(QStringLiteral("press"), operation, CommandRejectionReason::CommandDisabled);
-    const bool backoffOk = std::abs(backoff - 0.125) < 1e-9 || std::abs(backoff - 0.250) < 1e-9;
+    const bool backoffOk = std::abs(backoff - 0.010) < 1e-9 || std::abs(backoff - 0.100) < 1e-9;
     if (!backoffOk || !std::isfinite(floor) || floor < -4.0 || floor > -0.05)
         return reject(QStringLiteral("press"), operation, CommandRejectionReason::InvalidArgument);
     if (!admitPressMotion(operation)) return false;

@@ -4590,7 +4590,7 @@ private slots:
         pressRaw->receive(QByteArrayLiteral(
             "<IDLE|-0.05|-0.05|0|0|0|0|1|1|1|0|0|0|0|0>"));
         QVERIFY(!backend.toolChangeSupported());
-        QVERIFY(!backend.startToolChangeTouch(0.125, -2.0));
+        QVERIFY(!backend.startToolChangeTouch(0.010, -2.0));
         pressRaw->receive(QByteArrayLiteral("{TCH:CAP:1}"));
         QVERIFY(backend.toolChangeSupported());
 
@@ -4609,8 +4609,9 @@ private slots:
         // TOUCH: only valid backoffs, jog-held heartbeat, contact, backoff.
         QVERIFY(!backend.startToolChangeTouch(0.2, -2.0));
         qsizetype before = pressRaw->writeCount();
-        QVERIFY(backend.startToolChangeTouch(0.125, -2.5));
-        QCOMPARE(pressRaw->writeAt(before), QByteArrayLiteral("<THC:TOUCH:0.125,-2.5000>\n"));
+        QVERIFY(!backend.startToolChangeTouch(0.125, -2.0));
+        QVERIFY(backend.startToolChangeTouch(0.010, -2.5));
+        QCOMPARE(pressRaw->writeAt(before), QByteArrayLiteral("<THC:TOUCH:0.010,-2.5000>\n"));
         pressRaw->receive(QByteArrayLiteral("{TCH:PHASE:TOUCH}"));
         QVERIFY(!backend.m_commandDeadlineTimer.isActive());
         QVERIFY(!backend.m_thcContactProfileHeartbeatTimer.isActive());

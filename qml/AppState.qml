@@ -943,7 +943,7 @@ QtObject {
 
     // Tool change (docs 42b): TOUCH/BACKOFF, optional MOVE after TOOLING
     // REMOVED, pedal SEAT at 1.00 T. Firmware TCH capability required.
-    property real toolChangeBackoff: 0.25            // 0.250 (default) or 0.125 in
+    property real toolChangeBackoff: 0.01            // 0.010 (default) or 0.100 in
     readonly property bool toolChangeSupported: !!(machineControl && machineControl.toolChangeSupported)
     // IDLE, TOUCH, BACKOFF, AWAIT_TOOLING_REMOVED, MOVE, AWAIT_SEAT, SEAT,
     // SEAT_PAUSED, DONE, FAILED
@@ -1615,8 +1615,8 @@ QtObject {
             bendRamSpeed = Math.max(0.5, Math.min(15, Number(model.bendRamSpeed.value)))
         if (model.jogRamSpeed && isFinite(Number(model.jogRamSpeed.value)))
             jogRamSpeed = Math.max(0.5, Math.min(15, Number(model.jogRamSpeed.value)))
-        if (Math.abs(Number(model.toolChangeBackoff) - 0.125) < 1e-9)
-            toolChangeBackoff = 0.125
+        if (Math.abs(Number(model.toolChangeBackoff) - 0.1) < 1e-9)
+            toolChangeBackoff = 0.1
         backGaugeContinuousJog = model.backGaugeContinuousJog === true
         backGaugeCoordinateNames = SettingsModel.loadCoordinateSystemNames(
             writableCurrentDataPath("coordinate-system-names.json"),
@@ -2590,7 +2590,7 @@ QtObject {
     }
 
     function setToolChangeBackoff(value) {
-        toolChangeBackoff = Math.abs(Number(value) - 0.25) < 1e-9 ? 0.25 : 0.125
+        toolChangeBackoff = Math.abs(Number(value) - 0.1) < 1e-9 ? 0.1 : 0.01
         persistLocalSetting("toolChangeBackoff", toolChangeBackoff)
     }
 

@@ -34,6 +34,7 @@ serial port and imports parts exported by the
   firmware seat as the RUN tool change, sent as `TH:SEATEQ` when Settings → Tool Change: Equal
   Tonnage Seat (Experimental) is on (Settings → DISPLAY). Requires Manual enabled with the press
   homed and idle.
+- Tool change TOUCH backoff: 0.010 in (default, same as ADVANCE contact release) or 0.100 in. Requires firmware 1.0.48.
 - **Ram level** — in Calibrate (known uniform piece spanning the full tooling length), after
   the calibration completes **SAVE LEVEL** adds the averaged Y1−Y2 of the accepted samples to the
   Y2 offset in controller EEPROM (firmware `$L=`, max ±0.100 in). Takes effect at the next HOME. Settings shows the stored offset and **RESET** sets it back to 0 (also at the next HOME).
