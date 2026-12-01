@@ -633,8 +633,13 @@ QtObject {
         function onPressTelemetryFreshChanged() {
             if (!appState.machineControl.pressTelemetryFresh)
                 return
-            if (!appState.runActive)
+            // Seed the backend once; it re-sends after every (re)handshake.
+            // Repeating on each freshness flap (e.g. during HOME) was rejected
+            // with OPERATION IN PROGRESS alarms.
+            if (!appState.runActive && !appState.pedalModeSeeded) {
+                appState.pedalModeSeeded = true
                 appState.applyPedalModeToPress()
+            }
             appState.lastValidRamTargetPosition = Number(appState.machineControl.ramTargetPosition)
             if (appState.machineControl.independentRamTelemetryAvailable)
                 appState.lastValidRamPhysicalPosition =
@@ -1309,6 +1314,7 @@ QtObject {
     // Pedal mode (firmware $PM=) applies everywhere: RUN, Manual, tool
     // change. Sent on startup, on change, before RUN/SEAT; the backend
     // re-sends it after every press (re)handshake.
+    property bool pedalModeSeeded: false
     function applyPedalModeToPress() {
         if (!offlineSimulationEnabled && machineControl && machineControl.setRunPedalMode)
             machineControl.setRunPedalMode(runPedalMode)
