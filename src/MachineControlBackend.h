@@ -611,6 +611,7 @@ private:
     QString m_thcCommissioningState = QStringLiteral("IDLE");
     bool m_thcContactProfileActive = false;
     bool m_pressToolChangeSupported = false;
+    int m_desiredRunPedalMode = -1;
     QString m_toolChangeMode;  // TOUCH / MOVE / SEAT while owned
     QString m_toolChangePhase = QStringLiteral("IDLE");
     double m_toolChangeContactPosition = 0.0;

@@ -1581,6 +1581,9 @@ bool MachineControlBackend::setRunPedalMode(int mode)
     if (mode < 0 || mode > 4)
         return reject(QStringLiteral("press"), operation,
                       CommandRejectionReason::InvalidArgument);
+    // Remembered so every (re)handshake restores it: the mode applies to
+    // RUN, Manual and tool change alike, also after a controller reset.
+    m_desiredRunPedalMode = mode;
     if (!admitPressConfiguration(operation))
         return false;
     // Fire-and-forget config frame: no operation/deadline, so it cannot block
@@ -4846,6 +4849,9 @@ void MachineControlBackend::handlePressFrame(const QByteArray &frame)
             // firmware is still printing its banner: re-probe once ready.
             if (!m_pressToolChangeSupported && nativeTonnageHoldSupported())
                 m_pressTransport->writeFrame(QByteArrayLiteral("<TCH?>\n"));
+            if (m_desiredRunPedalMode >= 0)
+                m_pressTransport->writeFrame(
+                    QStringLiteral("<$PM=%1>\n").arg(m_desiredRunPedalMode).toLatin1());
         } else {
             m_pressReady = (!MachineProtocolParsers::pressStateIsAlarm(telemetry->state)
                 || telemetry->state == QStringLiteral("HYDRAULIC_SHUTDOWN"))

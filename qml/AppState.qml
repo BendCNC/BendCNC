@@ -633,6 +633,8 @@ QtObject {
         function onPressTelemetryFreshChanged() {
             if (!appState.machineControl.pressTelemetryFresh)
                 return
+            if (!appState.runActive)
+                appState.applyPedalModeToPress()
             appState.lastValidRamTargetPosition = Number(appState.machineControl.ramTargetPosition)
             if (appState.machineControl.independentRamTelemetryAvailable)
                 appState.lastValidRamPhysicalPosition =
@@ -1304,7 +1306,13 @@ QtObject {
         persistentSettings.sync()
         log("SETTINGS", "Display units " + (metricUnits ? "METRIC" : "IMPERIAL"))
     }
-    // RUN pedal mode (firmware $PM=), sent before every physical RUN.
+    // Pedal mode (firmware $PM=) applies everywhere: RUN, Manual, tool
+    // change. Sent on startup, on change, before RUN/SEAT; the backend
+    // re-sends it after every press (re)handshake.
+    function applyPedalModeToPress() {
+        if (!offlineSimulationEnabled && machineControl && machineControl.setRunPedalMode)
+            machineControl.setRunPedalMode(runPedalMode)
+    }
     readonly property var runPedalModeChoices: ["BTN / 2TAP", "BTN / 1TAP", "2TAP / 1TAP", "1TAP / 2TAP", "1TAP / 1TAP"]
     property int runPedalMode: persistentSettings && Number(persistentSettings.value("runPedalMode", 0)) || 0
     function setRunPedalModeText(text) {
@@ -1314,6 +1322,7 @@ QtObject {
         runPedalMode = v
         persistentSettings.setValue("runPedalMode", v)
         persistentSettings.sync()
+        applyPedalModeToPress()
         log("SETTINGS", "RUN pedal mode " + text + " (jog / bend)")
     }
     // When on, a finished bend waits for a pedal tap (press + release) before
@@ -2686,8 +2695,7 @@ QtObject {
         // The firmware SEAT pedal gesture follows $PM (runBendPermit). The
         // Manual seat never went through RUN dispatch, so after a controller
         // reset it kept the double-tap default even with 1TAP selected.
-        if (standaloneSeatActive && machineControl.setRunPedalMode)
-            machineControl.setRunPedalMode(runPedalMode)
+        applyPedalModeToPress()
         if (!machineControl.startToolChangeSeat(bendRamSpeed, jogRamSpeed, plane,
                                                 toolChangeEqualForceSeat === true, seatTarget))
             return false
