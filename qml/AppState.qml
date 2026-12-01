@@ -2683,6 +2683,11 @@ QtObject {
         // Standalone (Manual) seat uses the Constant Tonnage Hold target;
         // the RUN tool-change seat stays at 1 T.
         var seatTarget = standaloneSeatActive ? Number(tonnageHoldTarget) : 1.0
+        // The firmware SEAT pedal gesture follows $PM (runBendPermit). The
+        // Manual seat never went through RUN dispatch, so after a controller
+        // reset it kept the double-tap default even with 1TAP selected.
+        if (standaloneSeatActive && machineControl.setRunPedalMode)
+            machineControl.setRunPedalMode(runPedalMode)
         if (!machineControl.startToolChangeSeat(bendRamSpeed, jogRamSpeed, plane,
                                                 toolChangeEqualForceSeat === true, seatTarget))
             return false
