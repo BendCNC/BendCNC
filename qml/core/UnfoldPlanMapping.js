@@ -297,6 +297,7 @@ function compactBackgauge(bg) {
              keyframes: Array.isArray(bg.keyframes) ? bg.keyframes : [],
              referenceMethod: String(bg.referenceMethod || ""),
              heightOffsetMm: offsetMm,
+             retractMm: isFinite(Number(bg.retractMm)) && bg.retractMm !== null ? Number(bg.retractMm) : null,
              rPositionIn: isFinite(rIn) ? rIn : Math.max(0, offsetMm / MM_PER_IN) };
 }
 
@@ -527,6 +528,10 @@ function stageRows(baseRows, plan, copyRow) {
             row.unfoldBgrOffsetIn = stage.backgauge.rPositionIn;
             row.bgrValue = stage.backgauge.rPositionIn;
             row.bgr = Number(row.bgrValue).toFixed(4);
+            // Planner finger-sweep back-off + 0.25 in operator tolerance.
+            var retractMm = Number(stage.backgauge.retractMm);
+            row.backGaugeRetractIn = stage.backgauge.retractMm !== null && isFinite(retractMm)
+                ? retractMm / MM_PER_IN + 0.25 : null;
         }
         row.toolingPhaseIndex = rack;
         row.toolingRackIndex = rack;

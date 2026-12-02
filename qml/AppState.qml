@@ -4713,6 +4713,14 @@ QtObject {
         return metricUnits ? Units.len(target, true) : target.toFixed(4) + (unit || "")
     }
 
+    // Planner finger-sweep back-off (+0.25 in) for the selected bend; the
+    // global setting applies when the program has no planner value.
+    readonly property real effectiveBackGaugeRetractInch: {
+        var v = Number(selectedBend ? selectedBend.backGaugeRetractIn : NaN)
+        return selectedBend && selectedBend.backGaugeRetractIn !== null && isFinite(v) && v > 0
+            ? v : backGaugeRetractBetweenBendsInch
+    }
+
     function runBendUsesBackGauge() {
         if (selectedBend.backGaugeRefEdgeStopEnabled === false)
             return false
@@ -4853,10 +4861,10 @@ QtObject {
             accepted = machineControl.jogPress(finalPosition, bendRamSpeed, "bend")
         } else if (executionPhase === P.BACK_GAUGE_AND_RAM_RETRACT_MOVE.name) {
             if (!physicalRunUsesBackGauge || !backGaugeRetractBetweenBendsEnabled
-                    || !(backGaugeRetractBetweenBendsInch > 0))
+                    || !(effectiveBackGaugeRetractInch > 0))
                 return advancePhysicalRunPhase()
             operation = "increment"
-            accepted = machineControl.incrementModule("X", backGaugeRetractBetweenBendsInch, speed)
+            accepted = machineControl.incrementModule("X", effectiveBackGaugeRetractInch, speed)
         }
         if (!accepted) {
             failPhysicalRun(machineControl.lastRejectReason || "COMMAND_REJECTED")
@@ -9335,6 +9343,7 @@ QtObject {
                     unfoldPlanned: cadBend.unfoldStageId !== undefined,
                     unfoldPunchMirror: cadBend.unfoldPunchMirror === true,
                     unfoldGaugeIn: finiteNumber(cadBend.unfoldGaugeIn, NaN),
+                    backGaugeRetractIn: finiteNumber(cadBend.backGaugeRetractIn, NaN),
                     backGaugeJogSpeed: 100,
                     x: formatNumber(cadBend.processBgPosition, 4, "0.0000"),
                     r: formatNumber(cadBend.bgrValue, 4, "0.0000"),

@@ -329,7 +329,7 @@ Item {
                             physicalBackGaugeX: appState ? appState.backGaugeX : 0
                             physicalBackGaugeR: appState ? appState.backGaugeR : 0
                             backGaugeEnabled: appState ? appState.runBendUsesBackGauge() : true
-                            backGaugeRetractDistanceIn: appState ? appState.backGaugeRetractBetweenBendsInch : 2.0
+                            backGaugeRetractDistanceIn: appState ? appState.effectiveBackGaugeRetractInch : 2.0
                             backGaugeBumpOffDistanceIn: appState ? appState.backGaugeBumpOffDistanceInch : 0.25
                             autoClampDwellSeconds: appState && appState.autoClampToBendEnabled ? appState.autoClampDwellSec : 0
                             physicalStartPosition: appState ? appState.runRamTarget("startPosition") : NaN
