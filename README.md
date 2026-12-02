@@ -53,6 +53,10 @@ programming and simulation, and on Android tablets connected to the controller o
   homed and idle.
 - **Tool change TOUCH backoff** — 0.010 in (default, same as ADVANCE contact release) or
   0.100 in. Requires firmware 1.0.48 or newer.
+- **RUN tool change steps** — (1) pedal: the punch touches the die and backs off; (2) pedal
+  released: the ram holds its position and split (firmware r36e61+) while the operator swaps the
+  tooling and snugs the clamp screws by hand; (3) pedal: tonnage hold to the seat target, then
+  fully tighten the screws and release.
 - **Ram level** — in Calibrate (known uniform piece spanning the full tooling length), after
   the calibration completes **SAVE LEVEL** adds the averaged Y1−Y2 of the accepted samples to the
   Y2 offset in controller EEPROM (firmware `$L=`, max ±0.100 in). Takes effect at the next HOME.

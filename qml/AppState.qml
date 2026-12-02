@@ -3092,17 +3092,18 @@ QtObject {
 
     function runToolChangePhaseLabel() {
         switch (toolChangeState) {
-        case "AWAIT_TOUCH": return "STEP 1 — " + ((runPedalMode === 3 || runPedalMode === 4) ? "TAP AND HOLD THE PEDAL" : "DOUBLE-TAP AND HOLD THE PEDAL") + " (OR HOLD JOG DOWN) TO BRING THE PUNCH DOWN TO THE DIE"
-        case "TOUCH": return "STEP 1 — LOWERING TO CONTACT… KEEP THE PEDAL HELD"
-        case "BACKOFF": return "STEP 1 — CONTACT. BACKING OFF " + toolChangeBackoff.toFixed(3) + " IN — YOU MAY RELEASE THE PEDAL"
-        case "AWAIT_TOOLING_REMOVED": return "STEP 2 — LOOSEN THE CLAMPS AND REMOVE THE OLD TOOLING, THEN PRESS TOOLING REMOVED"
-        case "MOVE": return "STEP 2 — MOVING TO THE NEW PUNCH HEIGHT…"
-        case "AWAIT_SEAT": return (Math.abs(toolChangeOldPunchHeight - toolChangeNewPunchHeight) < 1e-6
-                                   ? "STEP 2 — LOOSEN THE CLAMPS, REMOVE THE OLD TOOLING AND INSTALL THE NEW TOOLING AS SHOWN"
-                                   : "STEP 3 — INSTALL THE NEW TOOLING AS SHOWN")
-                                  + ", THEN " + (runBendSingleTap() ? "TAP AND HOLD" : "DOUBLE-TAP AND HOLD") + " THE PEDAL TO SEAT IT AT 1.00 T"
-        case "SEAT": return "STEP 4 — SEATING… KEEP THE PEDAL HELD UNTIL 1.00 T IS REACHED"
-        case "SEAT_HOLD": return "STEP 5 — 1.00 T REACHED: KEEP HOLDING, TIGHTEN THE PUNCH CLAMP SCREWS, THEN RELEASE THE PEDAL TO FINISH"
+        case "AWAIT_TOUCH": return "STEP 1 OF 3 — POSITION: " + ((runPedalMode === 3 || runPedalMode === 4) ? "TAP AND HOLD THE PEDAL" : "DOUBLE-TAP AND HOLD THE PEDAL") + " (OR HOLD JOG DOWN). THE PUNCH LOWERS TO THE DIE AND BACKS OFF " + toolChangeBackoff.toFixed(3) + " IN"
+        case "TOUCH": return "STEP 1 OF 3 — LOWERING TO CONTACT… KEEP THE PEDAL HELD"
+        case "BACKOFF": return "STEP 1 OF 3 — CONTACT FOUND. BACKING OFF " + toolChangeBackoff.toFixed(3) + " IN — RELEASE THE PEDAL"
+        case "AWAIT_TOOLING_REMOVED": return "STEP 2 OF 3 — RAM HOLDING POSITION. REMOVE THE OLD TOOLING, THEN PRESS TOOLING REMOVED"
+        case "MOVE": return "STEP 2 OF 3 — MOVING TO THE NEW PUNCH HEIGHT…"
+        case "AWAIT_SEAT": return "STEP 2 OF 3 — RAM HOLDING POSITION. "
+                                  + (Math.abs(toolChangeOldPunchHeight - toolChangeNewPunchHeight) < 1e-6
+                                     ? "REMOVE THE OLD TOOLING, INSTALL THE NEW TOOLING AS SHOWN"
+                                     : "INSTALL THE NEW TOOLING AS SHOWN")
+                                  + " AND SNUG THE CLAMP SCREWS BY HAND (LIGHT PRESSURE). THEN " + (runBendSingleTap() ? "TAP AND HOLD" : "DOUBLE-TAP AND HOLD") + " THE PEDAL TO START STEP 3"
+        case "SEAT": return "STEP 3 OF 3 — TONNAGE HOLD: KEEP THE PEDAL HELD UNTIL 1.00 T IS REACHED"
+        case "SEAT_HOLD": return "STEP 3 OF 3 — 1.00 T REACHED: KEEP HOLDING AND FULLY TIGHTEN THE CLAMP SCREWS, THEN RELEASE THE PEDAL TO FINISH"
         case "SEAT_PAUSED": return "SEAT PAUSED (PEDAL RELEASED BEFORE 1.00 T) — " + (runBendSingleTap() ? "TAP AND HOLD" : "DOUBLE-TAP AND HOLD") + " THE PEDAL TO CONTINUE"
         case "DONE": return "TOOL CHANGE COMPLETE"
         case "FAILED": return "TOOL CHANGE FAILED — " + toolChangeFailure
