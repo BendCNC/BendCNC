@@ -4952,6 +4952,8 @@ private slots:
         pressRaw->receive(idlePedal);
         QVERIFY(!backend.jogPress(-1.2, 5, "bend"));
         QCOMPARE(backend.lastRejectReason(), QStringLiteral("NOT_READY"));
+        QVERIFY(!backend.jogPress(-1.0, 5, "clamp"));
+        QCOMPARE(backend.lastRejectReason(), QStringLiteral("NOT_READY"));
         QCOMPARE(pressRaw->writeCount(), writes);
     }
 

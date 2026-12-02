@@ -1638,8 +1638,11 @@ bool MachineControlBackend::jogPress(double targetPosition, double speed,
         && (m_safetyJogLeft || m_safetyJogRight)) {
         return reject(QStringLiteral("press"), operation, CommandRejectionReason::NotReady);
     }
+    // In a program RUN the firmware runBendPermit() gates clamp and bend on the
+    // pedal latch itself, so a held/latched pedal is the expected gesture,
+    // not a stale manual jog (2026-12-01: bend 2 clamp rejected NOT_READY).
     const bool admittedProgramBendContinuation = m_programRunActive
-        && type == QStringLiteral("bend");
+        && (type == QStringLiteral("bend") || type == QStringLiteral("clamp"));
     if ((type == QStringLiteral("clamp") || type == QStringLiteral("bend"))
         && m_bendPedal && !admittedProgramBendContinuation) {
         return reject(QStringLiteral("press"), operation, CommandRejectionReason::NotReady);
