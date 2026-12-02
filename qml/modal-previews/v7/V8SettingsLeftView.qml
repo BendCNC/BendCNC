@@ -239,9 +239,19 @@ Item {
 
                         SettingSwitchRow {
                             title: qsTr("Tool Change: Equal Tonnage Seat (Experimental)")
-                            desc: qsTr("SEAT hold applies equal force on Y1/Y2 instead of leveling by encoders. Needs firmware with TH:SEATEQ")
+                            desc: qsTr("Applies to the RUN tool change and to standalone SEAT: equal force on Y1/Y2 instead of leveling by encoders. Needs firmware with TH:SEATEQ")
                             checked: root.appState ? root.appState.toolChangeEqualForceSeat : false
                             onToggled: if (root.appState) root.appState.setToolChangeEqualForceSeat(!root.appState.toolChangeEqualForceSeat)
+                        }
+
+                        SettingOptionRow {
+                            title: qsTr("Tool Change: Seat Tonnage")
+                            desc: qsTr("Total tonnage used to seat punches during the RUN tool change")
+                            currentValue: root.appState ? Number(root.appState.toolChangeSeatTonnage).toFixed(1) + " T" : "1.0 T"
+                            options: ["1.0 T", "1.5 T", "2.0 T", "3.0 T", "5.0 T"]
+                            onOptionSelected: function(opt) {
+                                if (root.appState) root.appState.setToolChangeSeatTonnage(parseFloat(opt))
+                            }
                         }
 
                         SettingOptionRow {

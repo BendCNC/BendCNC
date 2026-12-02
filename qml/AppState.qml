@@ -1364,6 +1364,19 @@ QtObject {
         }
         log("SETTINGS", "Tool change equal tonnage seat " + (toolChangeEqualForceSeat ? "ON" : "OFF"))
     }
+    // Tonnage used by the RUN tool-change SEAT (was fixed at 1 T).
+    property real toolChangeSeatTonnage: persistentSettings
+        ? Math.max(0.5, Math.min(10.0, Number(persistentSettings.value("toolChangeSeatTonnage", "1.0")) || 1.0))
+        : 1.0
+    function setToolChangeSeatTonnage(tons) {
+        var t = Math.max(0.5, Math.min(10.0, Number(tons) || 1.0))
+        toolChangeSeatTonnage = t
+        if (persistentSettings) {
+            persistentSettings.setValue("toolChangeSeatTonnage", String(t))
+            persistentSettings.sync()
+        }
+        log("SETTINGS", "Tool change seat tonnage " + t.toFixed(1) + " T")
+    }
     property bool nextBendTapReleased: false
     property bool nextBendTapPressed: false
     function setRunAdvanceOnPedalTap(enabled) {
@@ -2697,7 +2710,7 @@ QtObject {
         }
         // Standalone (Manual) seat uses the Constant Tonnage Hold target;
         // the RUN tool-change seat stays at 1 T.
-        var seatTarget = standaloneSeatActive ? Number(tonnageHoldTarget) : 1.0
+        var seatTarget = standaloneSeatActive ? Number(tonnageHoldTarget) : Number(toolChangeSeatTonnage)
         // The firmware SEAT pedal gesture follows $PM (runBendPermit). The
         // Manual seat never went through RUN dispatch, so after a controller
         // reset it kept the double-tap default even with 1TAP selected.

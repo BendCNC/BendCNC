@@ -320,3 +320,5 @@ GNU General Public License as published by the Free Software Foundation, either 
 License, or (at your option) any later version. See [LICENSE](LICENSE).
 
 Bundled fonts (Fira Sans, Noto) are licensed under the SIL Open Font License.
+
+- Tool change: `Tool Change: Seat Tonnage` setting (1.0-5.0 T, persisted `toolChangeSeatTonnage`) sets the RUN tool-change SEAT target; Equal Tonnage Seat applies to RUN tool change and standalone SEAT.
