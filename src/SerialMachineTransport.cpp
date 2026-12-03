@@ -50,6 +50,16 @@ bool isValidatedNativeTonnageHoldFrame(const QString &text)
         && jogSpeed >= 0.5 && jogSpeed <= 15.0;
 }
 
+bool isValidatedThTargetFrame(const QString &text)
+{
+    // Live Manual TH setpoint (fw r36e66): <TH:TGT:T.TT>, 0.5..24 T.
+    static const QRegularExpression pattern(QStringLiteral("^<TH:TGT:(\\d{1,2}\\.\\d{2})>\\n$"));
+    const QRegularExpressionMatch match = pattern.match(text);
+    bool ok = false;
+    const double target = match.hasMatch() ? match.capturedView(1).toDouble(&ok) : 0.0;
+    return ok && std::isfinite(target) && target >= 0.5 && target <= 24.0;
+}
+
 bool isValidatedRamToTableFrame(const QString &text)
 {
     // Keep aligned with MachineControlBackend::setRamToTableOpening(): the
@@ -407,6 +417,7 @@ bool SerialMachineTransport::isWriteFrameAllowed(SerialDeviceDiscovery::DeviceRo
             || pressTonnageHoldPattern.match(text).hasMatch()
             || isValidatedNativeTonnageHoldFrame(text)
             || frame == QByteArrayLiteral("<TH:HB>\n")
+            || isValidatedThTargetFrame(text)
             || isValidatedThcFrame(text)
             || isValidatedToolChangeFrame(text));
     const bool moduleFrame = role == SerialDeviceDiscovery::DeviceRole::Module

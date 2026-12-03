@@ -2270,6 +2270,8 @@ private slots:
         QTest::newRow("legacy-contact-profile") << int(Role::Press) << QByteArray("<THC:CONTACT_PROFILE>\n") << true;
         QTest::newRow("legacy-tonnage-hold") << int(Role::Press) << QByteArray("<TH:1.000,0,1>\n") << true;
         QTest::newRow("legacy-th-heartbeat") << int(Role::Press) << QByteArray("<TH:HB>\n") << true;
+        QTest::newRow("th-live-target") << int(Role::Press) << QByteArray("<TH:TGT:1.50>\n") << true;
+        QTest::newRow("th-live-target-range") << int(Role::Press) << QByteArray("<TH:TGT:24.50>\n") << false;
         QTest::newRow("thc-heartbeat") << int(Role::Press) << QByteArray("<THC:HB>\n") << true;
         QTest::newRow("general-heartbeat") << int(Role::Press) << QByteArray("<?>\n") << true;
         QTest::newRow("thc-release") << int(Role::Press) << QByteArray("<THC:RELEASE>\n") << true;

@@ -57,6 +57,12 @@ programming and simulation, and on Android tablets connected to the controller o
   `TH:TGT:<T>` (firmware r36e66+). A rejection (`{TH:TGT:REJECTED}`) does not end the hold.
    Requires firmware r36e67+ for reliable short taps: the controller latches each palm press until a
    status frame carrying it is written (r36e66 could drop taps between 300 ms frames under busy TX).
+   The serial transport allowlist accepts exactly `<TH:TGT:T.TT>` (0.5–24 T); before this the frame
+   was rejected locally (`result=disabled`) and the TARGET display never changed. The TARGET field in
+   Manual shows the live value after each accepted tap.
+   Firmware r36e68 also exempts Manual pedal TH RELEASE LOAD from the fine-leveling stall timeout
+   (it aborted with `TH:ERROR:NO_PROGRESS mask=4` on a steady 2.9 mil split while both rams rose);
+   the absolute 0.025 in split abort still applies.
   This does not apply in Measure/Calibrate, RUN, or SEAT.
 - **Tool change TOUCH backoff** — 0.010 in (default, same as ADVANCE contact release) or
   0.100 in. Requires firmware 1.0.48 or newer.
