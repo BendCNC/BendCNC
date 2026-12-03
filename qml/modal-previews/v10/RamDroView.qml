@@ -7,6 +7,8 @@ Item {
 
     // Operational channels are independent controller telemetry
     property var appState: null
+    readonly property bool metric: appState ? appState.metricUnits === true : false
+    function axisText(v) { return metric ? (Number(v) * 25.4).toFixed(2) : Number(v).toFixed(4) }
     property bool productionMode: false
     readonly property bool telemetryAvailable: appState
         ? (appState.offlineSimulationEnabled || appState.independentRamTelemetryAvailable) : false
@@ -269,7 +271,7 @@ Item {
                         width: Math.max(0, parent.width - currentUnit.width - parent.spacing)
                         height: 43
                         verticalAlignment: Text.AlignVCenter
-                        text: root.telemetryAvailable ? root.displayedRamCurrent.toFixed(4) : "----"
+                        text: root.telemetryAvailable ? root.axisText(root.displayedRamCurrent) : "----"
                         color: "white"
                         font.bold: true
                         font.pixelSize: 35
@@ -281,7 +283,7 @@ Item {
                         id: currentUnit
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: 5
-                        text: "in"
+                        text: root.metric ? "mm" : "in"
                         color: "white"
                         font.bold: true
                         font.pixelSize: 15
@@ -337,7 +339,7 @@ Item {
                                 spacing: 3
 
                                 Text {
-                                    text: root.telemetryAvailable ? root.commandedPosition.toFixed(4) : "----"
+                                    text: root.telemetryAvailable ? root.axisText(root.commandedPosition) : "----"
                                     color: "white"
                                     font.bold: true
                                     font.pixelSize: 11
@@ -345,7 +347,7 @@ Item {
                                 }
 
                                 Text {
-                                    text: "in"
+                                    text: root.metric ? "mm" : "in"
                                     color: "white"
                                     font.pixelSize: 10
                                     opacity: 0.85
@@ -391,7 +393,7 @@ Item {
                                 spacing: 3
 
                                 Text {
-                                    text: root.telemetryAvailable ? root.distanceToGo.toFixed(4) : "----"
+                                    text: root.telemetryAvailable ? root.axisText(root.distanceToGo) : "----"
                                     color: "white"
                                     font.bold: true
                                     font.pixelSize: 11
@@ -399,7 +401,7 @@ Item {
                                 }
 
                                 Text {
-                                    text: "in"
+                                    text: root.metric ? "mm" : "in"
                                     color: "white"
                                     font.pixelSize: 10
                                     opacity: 0.85
@@ -458,7 +460,7 @@ Item {
                     spacing: 3
 
                     Text {
-                        text: root.telemetryAvailable ? root.y1Position.toFixed(4) : "----"
+                        text: root.telemetryAvailable ? root.axisText(root.y1Position) : "----"
                         color: "white"
                         font.bold: true
                         font.pixelSize: 14
@@ -466,7 +468,7 @@ Item {
                     }
 
                     Text {
-                        text: "in"
+                        text: root.metric ? "mm" : "in"
                         color: "white"
                         font.pixelSize: 10
                         opacity: 0.9
@@ -505,7 +507,7 @@ Item {
                     spacing: 3
 
                     Text {
-                        text: root.telemetryAvailable ? root.y2Position.toFixed(4) : "----"
+                        text: root.telemetryAvailable ? root.axisText(root.y2Position) : "----"
                         color: "white"
                         font.bold: true
                         font.pixelSize: 14
@@ -513,7 +515,7 @@ Item {
                     }
 
                     Text {
-                        text: "in"
+                        text: root.metric ? "mm" : "in"
                         color: "white"
                         font.pixelSize: 10
                         opacity: 0.9
@@ -556,7 +558,7 @@ Item {
                     spacing: 3
 
                     Text {
-                        text: root.telemetryAvailable ? root.deltaPosition.toFixed(4) : "----"
+                        text: root.telemetryAvailable ? root.axisText(root.deltaPosition) : "----"
                         color: "white"
                         font.bold: true
                         font.pixelSize: 14
@@ -564,7 +566,7 @@ Item {
                     }
 
                     Text {
-                        text: "in"
+                        text: root.metric ? "mm" : "in"
                         color: "white"
                         font.pixelSize: 10
                         opacity: 0.9
@@ -759,7 +761,7 @@ Item {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.telemetryAvailable && root.measuredVelocityAvailable
-                                ? Math.abs(root.displayedRamVelocity).toFixed(1) : "0.0"
+                                ? (root.metric ? (Math.abs(root.displayedRamVelocity) * 25.4 / 60).toFixed(2) : Math.abs(root.displayedRamVelocity).toFixed(1)) : "0.0"
                             color: "white"
                             font.bold: true
                             font.pixelSize: 21
@@ -768,7 +770,7 @@ Item {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.verticalCenterOffset: 3
-                            text: "IPM"
+                            text: root.metric ? "mm/s" : "IPM"
                             color: "white"
                             font.bold: true
                             font.pixelSize: 11
@@ -810,22 +812,31 @@ Item {
         property real loadValue: 0
         property real rpmValue: 0
 
-        readonly property real normalizedIntensity: Math.round(200 * Math.max(0, Math.min(1, Math.abs(loadValue) / Math.max(0.001, root.axisLoadCapacity)))) / 200
-
-        readonly property color targetColor: normalizedIntensity < 0.5
-            ? Qt.rgba(0.35 + normalizedIntensity * 1.25, 0.65, 0.05, 1)
-            : Qt.rgba(0.975, 0.63 - (normalizedIntensity - 0.5) * 0.95, 0.02, 1)
+        // Low-pass + 2% hysteresis on the per-side load: raw Y2 telemetry is
+        // noisy around small loads and made the bar/colour visibly jump.
+        readonly property real rawIntensity: Math.max(0, Math.min(1, Math.abs(loadValue) / Math.max(0.001, root.axisLoadCapacity)))
+        property real filteredIntensity: 0
+        property real normalizedIntensity: 0
+        onRawIntensityChanged: {
+            filteredIntensity += 0.35 * (rawIntensity - filteredIntensity)
+            if (rawIntensity < 0.005 && filteredIntensity < 0.02) filteredIntensity = 0
+            if (Math.abs(filteredIntensity - normalizedIntensity) >= 0.02 || filteredIntensity === 0)
+                normalizedIntensity = Math.round(100 * filteredIntensity) / 100
+        }
 
         property real animatedIntensity: normalizedIntensity
-        property color animatedColor: targetColor
+        // Color is derived from the animated fill height so the two can never
+        // run out of step. A separate ColorAnimation restarted on every
+        // telemetry frame and flickered with noisy per-side (Y2) load.
+        // Continuous green -> yellow -> red ramp (no step at 50%).
+        readonly property real colorIntensity: Math.max(0, Math.min(1, animatedIntensity))
+        readonly property color animatedColor: colorIntensity < 0.5
+            ? Qt.rgba(0.35 + colorIntensity * 1.25, 0.65, 0.05, 1)
+            : Qt.rgba(0.975, 0.65 - (colorIntensity - 0.5) * 0.99, 0.05 - (colorIntensity - 0.5) * 0.06, 1)
 
         Behavior on animatedIntensity {
             enabled: root.animationsEnabled && tower.visible
             SmoothedAnimation { duration: 280; velocity: -1; maximumEasingTime: 120 }
-        }
-        Behavior on animatedColor {
-            enabled: root.animationsEnabled && tower.visible
-            ColorAnimation { duration: 240; easing.type: Easing.OutCubic }
         }
 
         // RPM direction and styling (supports up to 4 digits: e.g. +2400 / -3000)
@@ -890,13 +901,10 @@ Item {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         height: parent.height * tower.animatedIntensity
-                        radius: metrics.smallRadius
-                        gradient: Gradient {
-                            orientation: Gradient.Vertical
-                            GradientStop { position: 0; color: Qt.lighter(tower.animatedColor, 1.18) }
-                            GradientStop { position: 0.48; color: tower.animatedColor }
-                            GradientStop { position: 1; color: Qt.darker(tower.animatedColor, 1.12) }
-                        }
+                        radius: Math.min(metrics.smallRadius, height / 2)
+                        // Solid colour: rebuilding gradient stops every frame
+                        // flashed on the kiosk renderer.
+                        color: tower.animatedColor
                     }
                 }
             }

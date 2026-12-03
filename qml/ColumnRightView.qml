@@ -1,6 +1,6 @@
 import QtQuick
-import "modal-previews/v5" as V5
+import "modal-previews/v10" as V10
 
-V5.ColumnRightView {
+V10.ColumnRightView {
     productionMode: true
 }

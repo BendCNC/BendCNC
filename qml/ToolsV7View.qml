@@ -1,5 +1,5 @@
 import QtQuick
-import "modal-previews/v7" as V7
+import "modal-previews/v10" as V10
 
 // Production TOOLS tab: renders the v7 designer panel; edits persist through dataStore.
 FocusScope {
@@ -8,7 +8,7 @@ FocusScope {
     property var appState: null
     focus: true
 
-    V7.V6ToolsLeftView {
+    V10.V6ToolsLeftView {
         anchors.fill: parent
         appState: root.appState
         designerInteractive: false

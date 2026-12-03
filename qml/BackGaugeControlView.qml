@@ -1,5 +1,5 @@
 import QtQuick
-import "modal-previews/v7" as V6
+import "modal-previews/v10" as V10
 
 // Production BACK GAUGE tab: renders the promoted V5 precision panel and keeps
 // (now maintained in v6) and keeps the production safety lifecycle (jog release on focus loss/destruction and
@@ -32,7 +32,7 @@ FocusScope {
 
     DataStore { id: bgDataStore }
 
-    V6.V6BackGaugeLeftView {
+    V10.V6BackGaugeLeftView {
         id: panel
         dataStore: bgDataStore
         objectName: "backgauge-left-panel-v5"

@@ -245,6 +245,13 @@ qt_add_qml_module(prototype
         qml/modal-previews/v7/V8SettingsLeftView.qml
         qml/modal-previews/v7/PreviewScene.qml
         qml/modal-previews/v7/ThcLiveTuningPreview.qml
+        qml/modal-previews/v10/ColumnRightView.qml
+        qml/modal-previews/v10/RamDroView.qml
+        qml/modal-previews/v10/V6BackGaugeLeftView.qml
+        qml/modal-previews/v10/V6ToolsLeftView.qml
+        qml/modal-previews/v10/V7CreateBendLeftView.qml
+        qml/modal-previews/v10/V7ProgramsLeftView.qml
+        qml/modal-previews/v10/V8SettingsLeftView.qml
         qml/modal-previews/current/PreviewScene.qml
         qml/modal-previews/v1/PreviewScene.qml
         qml/modal-previews/v1/OperationalPreview.qml

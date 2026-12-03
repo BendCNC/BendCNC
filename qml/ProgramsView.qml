@@ -1,5 +1,5 @@
 import QtQuick
-import "modal-previews/v7" as V7
+import "modal-previews/v10" as V10
 
 // Production PROGRAMS tab: program library (folders, sort, search, open in RUN).
 FocusScope {
@@ -10,7 +10,7 @@ FocusScope {
     signal openInRunRequested()
     focus: true
 
-    V7.V7ProgramsLeftView {
+    V10.V7ProgramsLeftView {
         anchors.fill: parent
         appState: root.appState
         focus: true

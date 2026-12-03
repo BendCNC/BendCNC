@@ -121,8 +121,8 @@ Item {
             positionAvailable: appState ? appState.backGaugePositionAvailable : false
             posX: appState ? appState.backGaugeX : 0.0000
             posR: appState ? appState.backGaugeR : 0.0000
-            bgUnit: appState ? (appState.backGaugeUnit === "MILLIMETER"
-                || appState.backGaugeUnit === "MM" || appState.unit === "mm" ? "mm" : "in") : "in"
+            bgUnit: "in" // backend positions are always inches
+            metric: appState ? appState.metricUnits === true : false
         }
         OpenMeasurementButton {
             width: measurementButtonWidth
@@ -240,7 +240,7 @@ Item {
             Row {
                 anchors.centerIn: parent
                 spacing: 1
-                Text { objectName: "panel-input-requirement"; anchors.verticalCenter: parent.verticalCenter; width: columnRight.physicalInputsRequired ? 100 : 40; text: columnRight.physicalInputsRequired ? qsTr("PHYSICAL\nTWO-HAND\nREQUIRED") : qsTr("FOOT\nPEDAL\nCONTROL"); color: "white"; font.bold: true; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter; lineHeight: 0.82 }
+                Text { objectName: "panel-input-requirement"; anchors.verticalCenter: parent.verticalCenter; width: columnRight.physicalInputsRequired ? 100 : 40; text: columnRight.physicalInputsRequired ? qsTr("PHYSICAL\nTWO-HAND\nREQUIRED") : qsTr("FOOT\nPEDAL\nCONTROL"); color: "white"; font.bold: true; font.pixelSize: 11; horizontalAlignment: Text.AlignHCenter; lineHeight: 0.82 }
                 VectorIcon { visible: !columnRight.physicalInputsRequired; anchors.verticalCenter: parent.verticalCenter; type: "arrow-down"; size: 22; color: red }
                 VectorIcon { visible: !columnRight.physicalInputsRequired; anchors.verticalCenter: parent.verticalCenter; type: "arrow-up"; size: 22; color: "white" }
                 VectorIcon { visible: !columnRight.physicalInputsRequired; anchors.verticalCenter: parent.verticalCenter; type: "arrow-down"; size: 22; color: red }
@@ -435,6 +435,12 @@ Item {
         property real posX: 0.0000
         property real posR: 0.0000
         property string bgUnit: "in"
+        property bool metric: false
+        function dispPos(v) {
+            var n = Number(v)
+            var inches = bgUnit === "mm" ? n / 25.4 : n
+            return metric ? (inches * 25.4).toFixed(2) : inches.toFixed(4)
+        }
 
         Rectangle {
             objectName: "header"
@@ -497,7 +503,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 20 - 30 - parent.spacing * 2
                         text: bgPositionsPanel.positionAvailable
-                            ? Number(bgPositionsPanel.posX).toFixed(4) : "----"
+                            ? bgPositionsPanel.dispPos(bgPositionsPanel.posX) : "----"
                         color: ink
                         font.bold: true
                         font.pixelSize: 14
@@ -507,7 +513,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 30
-                        text: bgPositionsPanel.bgUnit
+                        text: bgPositionsPanel.metric ? "mm" : "in"
                         color: ink
                         font.pixelSize: 13
                         horizontalAlignment: Text.AlignRight
@@ -540,7 +546,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 20 - 30 - parent.spacing * 2
                         text: bgPositionsPanel.positionAvailable
-                            ? Number(bgPositionsPanel.posR).toFixed(4) : "----"
+                            ? bgPositionsPanel.dispPos(bgPositionsPanel.posR) : "----"
                         color: ink
                         font.bold: true
                         font.pixelSize: 14
@@ -550,7 +556,7 @@ Item {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 30
-                        text: bgPositionsPanel.bgUnit
+                        text: bgPositionsPanel.metric ? "mm" : "in"
                         color: ink
                         font.pixelSize: 13
                         horizontalAlignment: Text.AlignRight
@@ -640,7 +646,7 @@ Item {
                     text: "PART / CALIB"
                     color: "#D1E7F5"
                     font.bold: true
-                    font.pixelSize: 9
+                    font.pixelSize: 11
                 }
             }
         }
@@ -656,6 +662,9 @@ Item {
 
     component JogSpeedPanel: Item {
         id: speedPanel
+        readonly property bool metric: appState ? appState.metricUnits === true : false
+        function dispSpeed(v) { return metric ? (Number(v) * 25.4 / 60).toFixed(1) : Number(v).toFixed(1) }
+        function fromSpeed(v) { return metric ? Number(v) * 60 / 25.4 : Number(v) }
         property var appState: null
         property real bendSpeed: 5
         property real jogSpeed: 5
@@ -709,7 +718,7 @@ Item {
 
                             Text {
                                 anchors.baseline: bendUnit.baseline
-                                text: Number(speedPanel.bendSpeed).toFixed(1)
+                                text: speedPanel.dispSpeed(speedPanel.bendSpeed)
                                 color: ink
                                 font.bold: true
                                 font.pixelSize: 16
@@ -718,10 +727,10 @@ Item {
                             Text {
                                 id: bendUnit
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: qsTr("IPM")
+                                text: speedPanel.metric ? qsTr("mm/s") : qsTr("IPM")
                                 color: "#64748B"
                                 font.bold: true
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                             }
                         }
 
@@ -729,7 +738,7 @@ Item {
                             id: bendField
                             objectName: "bend-speed-field"
                             visible: false
-                            text: Number(speedPanel.bendSpeed).toFixed(1)
+                            text: speedPanel.dispSpeed(speedPanel.bendSpeed)
                         }
                     }
                 }
@@ -745,9 +754,9 @@ Item {
                             speedPanel.appState.openOnScreenKeyboard(
                                 bendField, true, qsTr("BEND SPEED"),
                                 function(value) {
-                                    const saved = speedPanel.appState.setRamSpeed("bend", value)
+                                    const saved = speedPanel.appState.setRamSpeed("bend", speedPanel.fromSpeed(value))
                                     bendField.text = Qt.binding(function() {
-                                        return Number(speedPanel.bendSpeed).toFixed(1)
+                                        return speedPanel.dispSpeed(speedPanel.bendSpeed)
                                     })
                                     if (!saved && speedPanel.appState.storageBackendReady) {
                                         speedPanel.appState.showAlarm(
@@ -804,7 +813,7 @@ Item {
 
                             Text {
                                 anchors.baseline: jogUnit.baseline
-                                text: Number(speedPanel.jogSpeed).toFixed(1)
+                                text: speedPanel.dispSpeed(speedPanel.jogSpeed)
                                 color: ink
                                 font.bold: true
                                 font.pixelSize: 16
@@ -813,10 +822,10 @@ Item {
                             Text {
                                 id: jogUnit
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: qsTr("IPM")
+                                text: speedPanel.metric ? qsTr("mm/s") : qsTr("IPM")
                                 color: "#64748B"
                                 font.bold: true
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                             }
                         }
 
@@ -824,7 +833,7 @@ Item {
                             id: jogField
                             objectName: "jog-speed-field"
                             visible: false
-                            text: Number(speedPanel.jogSpeed).toFixed(1)
+                            text: speedPanel.dispSpeed(speedPanel.jogSpeed)
                         }
                     }
                 }
@@ -840,9 +849,9 @@ Item {
                             speedPanel.appState.openOnScreenKeyboard(
                                 jogField, true, qsTr("JOG SPEED"),
                                 function(value) {
-                                    const saved = speedPanel.appState.setRamSpeed("jog", value)
+                                    const saved = speedPanel.appState.setRamSpeed("jog", speedPanel.fromSpeed(value))
                                     jogField.text = Qt.binding(function() {
-                                        return Number(speedPanel.jogSpeed).toFixed(1)
+                                        return speedPanel.dispSpeed(speedPanel.jogSpeed)
                                     })
                                     if (!saved && speedPanel.appState.storageBackendReady) {
                                         speedPanel.appState.showAlarm(

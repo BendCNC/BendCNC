@@ -1,5 +1,5 @@
 import QtQuick
-import "modal-previews/v7" as V7
+import "modal-previews/v10" as V10
 
 // Production CREATE BEND tab: renders the v7 designer panel bound to the live AppState.
 FocusScope {
@@ -8,7 +8,7 @@ FocusScope {
     property var appState: null
     focus: true
 
-    V7.V7CreateBendLeftView {
+    V10.V7CreateBendLeftView {
         anchors.fill: parent
         appState: root.appState
         focus: true

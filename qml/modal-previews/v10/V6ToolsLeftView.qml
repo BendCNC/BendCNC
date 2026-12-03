@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
 import "../.." as Production
+import "../../core/Units.js" as Units
 
 // =============================================================================
 // BENDCNC V5 PRECISION - TOOLS STUDIO LEFT PANEL (864 × 638)
@@ -25,6 +26,13 @@ Item {
     objectName: "tools-left-panel-v5"
 
     property var appState: null
+    readonly property bool metric: appState ? appState.metricUnits === true : false
+    function lenTxt(v) { return Units.len(Number(v), metric, 3, true) }
+    onMetricChanged: { if (typeof cadCanvas !== "undefined") cadCanvas.requestPaint() }
+    function openLenInput(title, initialInches, field) {
+        var shown = metric ? (Number(initialInches) * 25.4).toFixed(2) : initialInches
+        return openNumericInput(title, shown, function(v) { setNumericField(field, metric ? Number(v) / 25.4 : v) })
+    }
     property bool designerInteractive: true
 
     width: 864
@@ -171,6 +179,12 @@ Item {
         replaceCurrentRecord(rec)
     }
 
+    function setBooleanField(field, value) {
+        var rec = Object.assign({}, selectedRecord)
+        rec[field] = value === true
+        replaceCurrentRecord(rec)
+    }
+
     function setStringField(field, value) {
         var rec = Object.assign({}, selectedRecord)
         rec[field] = String(value)
@@ -203,7 +217,50 @@ Item {
         }
     }
 
-    function addNewThicknessPreference(label) {
+    // Nominal thickness (in) for a profile: explicit thicknessIn, else derived from the label.
+    function labelThicknessIn(lbl) {
+        var s = String(lbl || "").toLowerCase().trim()
+        var table = [["5/16", 0.3125], ["3/16", 0.1875], ["1/2", 0.5], ["3/8", 0.375], ["1/4", 0.25], ["1/8", 0.125],
+                     ["10 ga", 0.1345], ["11 ga", 0.1196], ["12 ga", 0.1046], ["14 ga", 0.0747], ["16 ga", 0.0598],
+                     ["18 ga", 0.0478], ["20 ga", 0.0359], ["22 ga", 0.0299], ["24 ga", 0.0239]]
+        for (var i = 0; i < table.length; i++)
+            if (s.indexOf(table[i][0]) >= 0) return table[i][1]
+        var num = parseFloat(s)
+        if (!isFinite(num) || num <= 0) return NaN
+        return s.indexOf("mm") >= 0 ? num / 25.4 : num
+    }
+    function prefThicknessIn(pref) {
+        if (!pref) return NaN
+        var t = Number(pref.thicknessIn)
+        return isFinite(t) && t > 0 ? t : labelThicknessIn(pref.thicknessLabel)
+    }
+
+    function editThicknessPreferenceValue() {
+        var pref = currentThicknessPref
+        if (!pref) return
+        var cur = prefThicknessIn(pref)
+        var shown = isFinite(cur) ? (metric ? (cur * 25.4).toFixed(2) : cur.toFixed(4)) : ""
+        openNumericInput(qsTr("Thickness for %1 (%2)").arg(pref.thicknessLabel).arg(metric ? "mm" : "in"), shown, function(v) {
+            var n = Number(v)
+            if (!isFinite(n) || n <= 0) { showToast(qsTr("Invalid thickness")); return }
+            setThicknessPreferenceField("thicknessIn", metric ? n / 25.4 : n)
+        })
+    }
+
+    function removeThicknessPreference() {
+        if (activeTab !== 2 || !selectedRecord) return
+        var rec = Object.assign({}, selectedRecord)
+        var prefs = (rec.thicknessToolingPreferences || []).slice(0)
+        if (prefs.length === 0) return
+        var idx = Math.max(0, Math.min(selectedThicknessIndex, prefs.length - 1))
+        var removed = prefs.splice(idx, 1)[0]
+        rec.thicknessToolingPreferences = prefs
+        replaceCurrentRecord(rec)
+        selectedThicknessIndex = Math.max(0, Math.min(idx, prefs.length - 1))
+        showToast(qsTr("Removed %1 profile - press SAVE to keep").arg(removed.thicknessLabel || ""))
+    }
+
+    function addNewThicknessPreference(label, thicknessIn) {
         if (activeTab !== 2 || !selectedRecord) return
         var rec = Object.assign({}, selectedRecord)
         var prefs = (rec.thicknessToolingPreferences || []).slice(0)
@@ -211,6 +268,7 @@ Item {
         var defaultDieId = dataStore.dies && dataStore.dies.length > 0 ? dataStore.dies[0].id : null
         var newPref = {
             thicknessLabel: label || "14 ga",
+            thicknessIn: isFinite(thicknessIn) && thicknessIn > 0 ? thicknessIn : null,
             preferredPunchId: defaultPunchId,
             preferredDieId: defaultDieId,
             punchToMaterialClearanceInch: null,
@@ -221,6 +279,22 @@ Item {
         replaceCurrentRecord(rec)
         selectedThicknessIndex = prefs.length - 1
         showToast(qsTr("Added %1 thickness profile").arg(newPref.thicknessLabel))
+    }
+
+    // Write the active collection to storage (backup-guarded) and push it to
+    // AppState so programs/bends pick up the new values. Without this, edits
+    // lived only in this view's DataStore copy and were lost on menu change.
+    function persistCollection() {
+        if (!appState || typeof appState.persistEntities !== "function") {
+            showToast(qsTr("Storage unavailable - not saved"))
+            return false
+        }
+        var kinds = ["punches", "dies", "materials"]
+        var items = activeTab === 0 ? dataStore.punches : (activeTab === 1 ? dataStore.dies : dataStore.materials)
+        var ok = appState.persistEntities(kinds[activeTab], JSON.parse(JSON.stringify(items || [])))
+        if (ok && typeof appState.refreshToolingLibrary === "function")
+            appState.refreshToolingLibrary(dataStore.punches, dataStore.dies, dataStore.materials)
+        return ok
     }
 
     // -------------------------------------------------------------------------
@@ -250,9 +324,10 @@ Item {
                 dataStore.materials = next
                 materialIndex = next.length - 1
             }
-            showToast(qsTr("Created %1").arg(created.name))
+            showToast(persistCollection() ? qsTr("Created %1").arg(created.name) : qsTr("Created %1 (NOT saved)").arg(created.name))
         } else if (action === "SAVE") {
-            showToast(qsTr("Saved %1").arg(selectedRecord.name || "Tool"))
+            showToast(persistCollection() ? qsTr("Saved %1").arg(selectedRecord.name || "Tool")
+                                          : qsTr("Could not save %1").arg(selectedRecord.name || "Tool"))
         } else if (action === "DUPLICATE" && next.length > 0) {
             var src = selectedRecord
             var dup = Object.assign({}, src)
@@ -263,13 +338,20 @@ Item {
             if (activeTab === 0) { dataStore.punches = next; punchIndex = next.length - 1 }
             else if (activeTab === 1) { dataStore.dies = next; dieIndex = next.length - 1 }
             else { dataStore.materials = next; materialIndex = next.length - 1 }
+            persistCollection()
             showToast(qsTr("Duplicated %1").arg(dup.name))
         } else if (action === "DELETE" && next.length > 1) {
             var delName = selectedRecord.name || "Tool"
+            if (selectedRecord.stock === true) { showToast(qsTr("Stock records cannot be deleted")); return }
+            if (appState && typeof appState.entityReferences === "function") {
+                var refs = appState.entityReferences(["punches", "dies", "materials"][activeTab], selectedRecord.id)
+                if (refs && refs.length > 0) { showToast(qsTr("%1 is used by %2").arg(delName).arg(refs.join(", "))); return }
+            }
             next.splice(currentIndex, 1)
             if (activeTab === 0) { dataStore.punches = next; punchIndex = Math.max(0, currentIndex - 1) }
             else if (activeTab === 1) { dataStore.dies = next; dieIndex = Math.max(0, currentIndex - 1) }
             else { dataStore.materials = next; materialIndex = Math.max(0, currentIndex - 1) }
+            persistCollection()
             showToast(qsTr("Deleted %1").arg(delName))
         } else if (action === "DELETE") {
             showToast(qsTr("Cannot delete last record"))
@@ -559,7 +641,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: String((dataStore.punches || []).length)
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             font.bold: true
                             color: root.activeTab === 0 ? "#FFFFFF" : root.textSecondary
                         }
@@ -610,7 +692,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: String((dataStore.dies || []).length)
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             font.bold: true
                             color: root.activeTab === 1 ? "#FFFFFF" : root.textSecondary
                         }
@@ -661,7 +743,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: String((dataStore.materials || []).length)
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             font.bold: true
                             color: root.activeTab === 2 ? "#FFFFFF" : root.textSecondary
                         }
@@ -710,13 +792,13 @@ Item {
                     text: {
                         var r = root.selectedRecord
                         if (root.activeTab === 0) {
-                            return (r.heightInch ? Number(r.heightInch).toFixed(3) + "\" H" : "0.000\" H")
+                            return (r.heightInch ? root.lenTxt(r.heightInch) + " H" : root.lenTxt(0) + " H")
                                     + " · " + (r.punchAngleDegree ? Number(r.punchAngleDegree).toFixed(1) + "°" : "0.0°")
-                                    + " · " + String(r.punchProfileType || "STANDARD").replace("EXTREME_GOOSENECK", "X GOOSENECK")
+                                    + " · " + (r.punchProfileType || "STANDARD")
                         } else if (root.activeTab === 1) {
-                            return "V=" + (r.vdieOpeningInch ? Number(r.vdieOpeningInch).toFixed(3) + "\"" : "0.000\"")
+                            return "V=" + (r.vdieOpeningInch ? root.lenTxt(r.vdieOpeningInch) : root.lenTxt(0))
                                     + " · " + (r.dieAngleDegree ? Number(r.dieAngleDegree).toFixed(1) + "°" : "0.0°")
-                                    + " · " + (r.heightInch ? Number(r.heightInch).toFixed(3) + "\" H" : "0.000\" H")
+                                    + " · " + (r.heightInch ? root.lenTxt(r.heightInch) + " H" : root.lenTxt(0) + " H")
                         } else {
                             return (r.materialTensileStrengthPsi ? Number(r.materialTensileStrengthPsi).toLocaleString() + " PSI" : "0 PSI")
                                     + " · " + (r.materialSpringback ? Number(r.materialSpringback).toFixed(1) + "° SB" : "0.0°")
@@ -795,7 +877,7 @@ Item {
                 anchors.centerIn: parent
                 text: root.activeTab === 0 ? qsTr("PUNCH PROFILE DXF · 1:1 CAD")
                         : (root.activeTab === 1 ? qsTr("V-DIE PROFILE DXF · 1:1 CAD") : qsTr("BEND DYNAMICS & MATERIAL MODEL"))
-                font.pixelSize: 9
+                font.pixelSize: 11
                 font.bold: true
                 color: "#94A3B8"
             }
@@ -817,12 +899,12 @@ Item {
                 anchors.centerIn: parent
                 text: {
                     var r = root.selectedRecord
-                    if (root.activeTab === 0) return String(r.punchProfileType || "STANDARD").replace("EXTREME_GOOSENECK", "X GOOSENECK")
+                    if (root.activeTab === 0) return String(r.punchProfileType || "STANDARD")
                     if (root.activeTab === 1) return (r.dieAngleDegree ? Number(r.dieAngleDegree).toFixed(0) + "° V-DIE" : "V-DIE")
                     var p = root.currentThicknessPref
                     return (p ? p.thicknessLabel + " · " : "") + "AIR BEND"
                 }
-                font.pixelSize: 9
+                font.pixelSize: 11
                 font.bold: true
                 color: "#FFFFFF"
             }
@@ -941,9 +1023,9 @@ Item {
                         ctx.stroke()
 
                         ctx.fillStyle = "#38BDF8"
-                        ctx.font = "bold 10px Consolas, monospace"
+                        ctx.font = "bold 11px Consolas, monospace"
                         ctx.textAlign = "left"
-                        ctx.fillText(hValP.toFixed(3) + "\"", dimXP + 6, (shoulderYP + bottomScreenYP) * 0.5)
+                        ctx.fillText(root.lenTxt(hValP), dimXP + 6, (shoulderYP + bottomScreenYP) * 0.5)
 
                         // Width Dimension Line (Bottom)
                         var dimYP = Math.min(height - 10, bottomScreenYP + 18)
@@ -957,7 +1039,7 @@ Item {
 
                         ctx.fillStyle = "#F59E0B"
                         ctx.textAlign = "center"
-                        ctx.fillText("W=" + mWP.toFixed(3) + "\"", cx, dimYP + 12)
+                        ctx.fillText("W=" + root.lenTxt(mWP), cx, dimYP + 12)
 
                         // Tip Degrees Dimension Callout (Arc at tip vertex + Leader Line to the LEFT)
                         var arcRP = 28
@@ -1188,9 +1270,9 @@ Item {
                         ctx.stroke()
 
                         ctx.fillStyle = "#38BDF8"
-                        ctx.font = "bold 10px Consolas, monospace"
+                        ctx.font = "bold 11px Consolas, monospace"
                         ctx.textAlign = "left"
-                        ctx.fillText(hValD.toFixed(3) + "\"", dimXD + 6, (topScreenYD + shoulderYD) * 0.5)
+                        ctx.fillText(root.lenTxt(hValD), dimXD + 6, (topScreenYD + shoulderYD) * 0.5)
 
                         // Base Width Dimension Line (placed right below the shoulder of the die block)
                         var dimYD = shoulderYD + 6
@@ -1203,10 +1285,10 @@ Item {
                         ctx.stroke()
 
                         ctx.fillStyle = "#F59E0B"
-                        ctx.font = "bold 10px Consolas, monospace"
+                        ctx.font = "bold 11px Consolas, monospace"
                         ctx.textAlign = "center"
                         var baseWVal = Number(rec.overallWidthInch) || mWD
-                        ctx.fillText("Base W=" + baseWVal.toFixed(3) + "\"", cx, dimYD + 12)
+                        ctx.fillText("Base W=" + root.lenTxt(baseWVal), cx, dimYD + 12)
 
                         // V-Die Opening Dimension Line (Top active V-groove) -> Specifically "V = ..."
                         var vPx = Math.max(16, Math.min(mWD * scaleD * 0.95, vVal * scaleD))
@@ -1224,8 +1306,8 @@ Item {
                         ctx.moveTo(vx2 - 5, dimVY - 3); ctx.lineTo(vx2, dimVY); ctx.lineTo(vx2 - 5, dimVY + 3)
                         ctx.stroke()
 
-                        var vText = "V=" + vVal.toFixed(3) + "\""
-                        ctx.font = "bold 10px Consolas, monospace"
+                        var vText = "V=" + root.lenTxt(vVal)
+                        ctx.font = "bold 11px Consolas, monospace"
                         var vtw = ctx.measureText(vText).width
                         ctx.fillStyle = "rgba(15, 23, 42, 0.92)"
                         ctx.fillRect(cx - vtw * 0.5 - 4, dimVY - 14, vtw + 8, 14)
@@ -1238,7 +1320,7 @@ Item {
                         var dAngle = Number(rec.dieAngleDegree) || 85.0
                         var dAngText = (dAngle % 1 === 0 ? dAngle.toFixed(0) : dAngle.toFixed(1)) + "°"
                         ctx.fillStyle = "rgba(148, 163, 184, 0.9)"
-                        ctx.font = "bold 9px Consolas, monospace"
+                        ctx.font = "bold 11px Consolas, monospace"
                         ctx.fillText(dAngText, cx, topScreenYD + 16)
 
                         ctx.restore()
@@ -1268,11 +1350,11 @@ Item {
                     ctx.strokeStyle = "#60A5FA"; ctx.lineWidth = 1.8; ctx.stroke()
 
                     // Base W callout
-                    ctx.fillStyle = "#F59E0B"; ctx.font = "bold 10px Consolas, monospace"; ctx.textAlign = "center"
-                    ctx.fillText("Base W=" + (Number(rec.overallWidthInch) || 2.362).toFixed(3) + "\"", cx, dieBottomY + 16)
+                    ctx.fillStyle = "#F59E0B"; ctx.font = "bold 11px Consolas, monospace"; ctx.textAlign = "center"
+                    ctx.fillText("Base W=" + root.lenTxt(Number(rec.overallWidthInch) || 2.362), cx, dieBottomY + 16)
                     // V callout
                     ctx.fillStyle = "#38BDF8"
-                    ctx.fillText("V=" + vVal.toFixed(3) + "\"", cx, dieTopY - 8)
+                    ctx.fillText("V=" + root.lenTxt(vVal), cx, dieTopY - 8)
 
                     ctx.restore()
                     return
@@ -1312,7 +1394,7 @@ Item {
                     var num = parseFloat(s)
                     return isFinite(num) && num > 0 ? num : 0.0598
                 }
-                var tInch = parseThicknessVal(tLabel)
+                var tInch = pref && Number(pref.thicknessIn) > 0 ? Number(pref.thicknessIn) : parseThicknessVal(tLabel)
                 // Scale thickness noticeably: 1/2 in -> 16px, 16 ga -> 5px, 24 ga -> 3.5px
                 var sheetThickPx = Math.max(3.5, Math.min(18.0, 3.5 + tInch * 25.0))
 
@@ -1601,8 +1683,8 @@ Item {
                 ctx.fillStyle = "#FACC15"
                 ctx.beginPath(); ctx.arc(leaderStartX, leaderStartY, 2.5, 0, Math.PI * 2); ctx.fill()
 
-                var thText = "t=" + tLabel + " (" + tInch.toFixed(3) + "\")"
-                ctx.font = "bold 10px Consolas, monospace"
+                var thText = "t=" + tLabel + " (" + root.lenTxt(tInch) + ")"
+                ctx.font = "bold 11px Consolas, monospace"
                 var thw = ctx.measureText(thText).width
                 ctx.fillStyle = "rgba(15, 23, 42, 0.92)"
                 ctx.fillRect(leaderEndX + 3, leaderStartY - 8, thw + 8, 16)
@@ -1612,7 +1694,7 @@ Item {
                 ctx.fillText(thText, leaderEndX + 7, leaderStartY + 4)
 
                 // Punch & Die labels
-                ctx.font = "bold 9px Consolas, monospace"
+                ctx.font = "bold 11px Consolas, monospace"
                 ctx.fillStyle = "#F87171"; ctx.textAlign = "left"
                 var pLabelName = "Punch: " + (punchRecM ? (punchRecM.name || "Punch") : "Punch")
                 if (pLabelName.length > 28) pLabelName = pLabelName.substring(0, 26) + "..."
@@ -1625,7 +1707,7 @@ Item {
 
                 // Bottom Physics Summary Pill
                 var summaryText = matTheme.title + " · 90° BEND · Δθ = " + springback.toFixed(1) + "° · " + (tensile / 1000).toFixed(0) + " ksi"
-                ctx.font = "bold 10px Consolas, monospace"
+                ctx.font = "bold 11px Consolas, monospace"
                 var smw = ctx.measureText(summaryText).width
                 ctx.fillStyle = "rgba(15, 23, 42, 0.92)"
                 ctx.fillRect(cx - smw * 0.5 - 6, height - 20, smw + 12, 16)
@@ -1849,8 +1931,9 @@ Item {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                 }
                                 Text {
-                                    text: modelData.preferredDieId ? qsTr("Configured") : qsTr("Default")
-                                    font.pixelSize: 9
+                                    readonly property real tIn: root.prefThicknessIn(modelData)
+                                    text: isFinite(tIn) ? root.lenTxt(tIn) : (modelData.preferredDieId ? qsTr("Configured") : qsTr("Default"))
+                                    font.pixelSize: 11
                                     color: isSelected ? "#DCFCE7" : root.textMuted
                                     anchors.horizontalCenter: parent.horizontalCenter
                                 }
@@ -1879,7 +1962,7 @@ Item {
                             anchors.centerIn: parent
                             spacing: 4
                             Text { text: "+"; font.pixelSize: 14; font.bold: true; color: root.greenAccent }
-                            Text { text: qsTr("ADD"); font.pixelSize: 10; font.bold: true; color: root.greenAccent }
+                            Text { text: qsTr("ADD"); font.pixelSize: 11; font.bold: true; color: root.greenAccent }
                         }
 
                         MouseArea {
@@ -1887,8 +1970,17 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 root.openTextInput(qsTr("Enter Thickness Label (e.g. 14 ga, 1/4 in)"), "14 ga", function(val) {
-                                    if (val && String(val).trim().length > 0)
-                                        root.addNewThicknessPreference(String(val).trim())
+                                    if (!val || String(val).trim().length === 0) return
+                                    var lbl = String(val).trim()
+                                    var guess = root.labelThicknessIn(lbl)
+                                    var shown = isFinite(guess) ? (root.metric ? (guess * 25.4).toFixed(2) : guess.toFixed(4)) : ""
+                                    // Second step: actual sheet thickness used for matching and preview.
+                                    Qt.callLater(function() {
+                                        root.openNumericInput(qsTr("Thickness for %1 (%2)").arg(lbl).arg(root.metric ? "mm" : "in"), shown, function(v) {
+                                            var n = Number(v)
+                                            root.addNewThicknessPreference(lbl, isFinite(n) && n > 0 ? (root.metric ? n / 25.4 : n) : guess)
+                                        })
+                                    })
                                 })
                             }
                         }
@@ -1909,10 +2001,10 @@ Item {
                         anchors.margins: 8
                         spacing: 4
 
-                        Text { text: qsTr("RECOMMENDED AIR BENDING DESIGN RULES"); font.pixelSize: 10; font.bold: true; color: root.ink }
-                        Text { text: qsTr("• Optimal Die Opening: V = 8 × t (for sheet t < 0.25\")"); font.pixelSize: 9; color: root.textSecondary }
-                        Text { text: qsTr("• Inside Bend Radius: Ri ≈ 0.15 × V opening"); font.pixelSize: 9; color: root.textSecondary }
-                        Text { text: qsTr("• Minimum Flange Width: b_min ≈ 0.7 × V opening"); font.pixelSize: 9; color: root.textSecondary }
+                        Text { text: qsTr("RECOMMENDED AIR BENDING DESIGN RULES"); font.pixelSize: 11; font.bold: true; color: root.ink }
+                        Text { text: qsTr("• Optimal Die Opening: V = 8 × t (for sheet t < 0.25\")"); font.pixelSize: 11; color: root.textSecondary }
+                        Text { text: qsTr("• Inside Bend Radius: Ri ≈ 0.15 × V opening"); font.pixelSize: 11; color: root.textSecondary }
+                        Text { text: qsTr("• Minimum Flange Width: b_min ≈ 0.7 × V opening"); font.pixelSize: 11; color: root.textSecondary }
                     }
                 }
             }
@@ -1992,7 +2084,7 @@ Item {
 
                         Text {
                             text: qsTr("INDEX %1 OF %2 · %3").arg(root.currentIndex + 1).arg(root.currentRecords.length).arg(root.selectedRecord.stock ? "FACTORY STOCK" : "CUSTOM USER TOOL")
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.bold: true
                             color: root.selectedRecord.stock ? root.blueAccent : root.amberAccent
                         }
@@ -2067,11 +2159,11 @@ Item {
                     width: parent.width; height: 42; color: root.cardBgAlt; radius: 4; border.color: root.cardBorder; border.width: 1
                     Item {
                         anchors.fill: parent; anchors.margins: 8
-                        Text { text: qsTr("PUNCH HEIGHT (INCH)"); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: (root.metric ? qsTr("PUNCH HEIGHT (MM)") : qsTr("PUNCH HEIGHT (INCH)")); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
                         Rectangle {
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 90; height: 28; radius: 4; color: "#FFFFFF"; border.color: root.redAccent; border.width: 1
-                            Text { anchors.centerIn: parent; text: Number(root.selectedRecord.heightInch || 0).toFixed(3) + "\""; font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openNumericInput(qsTr("Punch Height (Inch)"), root.selectedRecord.heightInch, function(v) { root.setNumericField("heightInch", v) }) }
+                            Text { anchors.centerIn: parent; text: root.lenTxt(root.selectedRecord.heightInch || 0); font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openLenInput(qsTr("Punch Height ") + (root.metric ? "(mm)" : "(Inch)"), root.selectedRecord.heightInch, "heightInch") }
                         }
                     }
                 }
@@ -2097,17 +2189,44 @@ Item {
                         anchors.fill: parent; anchors.margins: 8; spacing: 6
                         Text { text: qsTr("PUNCH PROFILE FAMILY"); font.pixelSize: 11; font.bold: true; color: root.ink }
                         Row {
+                            id: profileFamilyRow
+                            width: parent.width
                             spacing: 6
                             Repeater {
                                 model: ["ACUTE", "STANDARD", "GOOSENECK", "EXTREME_GOOSENECK"]
                                 delegate: Rectangle {
                                     required property string modelData
                                     readonly property bool isCur: String(root.selectedRecord.punchProfileType || "STANDARD").toUpperCase() === modelData
-                                    width: 90; height: 26; radius: 3
+                                    width: (profileFamilyRow.width - profileFamilyRow.spacing * 3) / 4; height: 26; radius: 3
                                     color: isCur ? root.redAccent : "#FFFFFF"; border.color: isCur ? root.redAccent : root.cardBorder; border.width: 1
-                                    Text { anchors.centerIn: parent; text: modelData === "EXTREME_GOOSENECK" ? "X GOOSENECK" : modelData; font.pixelSize: 10; font.bold: true; color: isCur ? "#FFFFFF" : root.ink }
+                                    Text { anchors.fill: parent; anchors.margins: 3; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.Fit; minimumPixelSize: 8; text: modelData === "EXTREME_GOOSENECK" ? "X GOOSENECK" : modelData; font.pixelSize: 11; font.bold: true; color: isCur ? "#FFFFFF" : root.ink }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.setStringField("punchProfileType", modelData) }
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Global (all punches): material allowed past each punch end. The
+                // 3D planner and the Fusion add-in read it; over 0.5 in is warned.
+                Rectangle {
+                    width: parent.width; height: 42; color: root.cardBgAlt; radius: 4; border.color: root.cardBorder; border.width: 1
+                    readonly property real toleranceIn: root.appState ? Number(root.appState.punchCoverageSideToleranceIn) : 0.5
+                    Item {
+                        anchors.fill: parent; anchors.margins: 8
+                        Text { text: qsTr("PUNCH SIDE TOLERANCE (ALL PUNCHES, MAX %1)").arg(root.metric ? "19.05 mm" : "0.75 in"); font.pixelSize: 11; font.bold: true; color: parent.parent.toleranceIn > 0.5 ? root.redAccent : root.ink; anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle {
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 90; height: 28; radius: 4; color: "#FFFFFF"; border.color: root.redAccent; border.width: 1
+                            Text { anchors.centerIn: parent; text: root.lenTxt(parent.parent.parent.toleranceIn); font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
+                            MouseArea {
+                                anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                onClicked: root.openNumericInput(qsTr("Punch Side Tolerance ") + (root.metric ? "(mm)" : "(Inch)"),
+                                    root.metric ? parent.parent.parent.toleranceIn * 25.4 : parent.parent.parent.toleranceIn,
+                                    function(v) {
+                                        if (root.appState)
+                                            root.appState.setApplicationNumericSetting("punchCoverageSideToleranceIn",
+                                                Math.min(0.75, Math.max(0, root.metric ? v / 25.4 : v)))
+                                    })
                             }
                         }
                     }
@@ -2125,11 +2244,11 @@ Item {
                     width: parent.width; height: 42; color: root.cardBgAlt; radius: 4; border.color: root.cardBorder; border.width: 1
                     Item {
                         anchors.fill: parent; anchors.margins: 8
-                        Text { text: qsTr("V-DIE OPENING (INCH)"); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
+                        Text { text: (root.metric ? qsTr("V-DIE OPENING (MM)") : qsTr("V-DIE OPENING (INCH)")); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
                         Rectangle {
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 90; height: 28; radius: 4; color: "#FFFFFF"; border.color: root.blueAccent; border.width: 1
-                            Text { anchors.centerIn: parent; text: Number(root.selectedRecord.vdieOpeningInch || 0).toFixed(3) + "\""; font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openNumericInput(qsTr("V-Die Opening (Inch)"), root.selectedRecord.vdieOpeningInch, function(v) { root.setNumericField("vdieOpeningInch", v) }) }
+                            Text { anchors.centerIn: parent; text: root.lenTxt(root.selectedRecord.vdieOpeningInch || 0); font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openLenInput(qsTr("V-Die Opening ") + (root.metric ? "(mm)" : "(Inch)"), root.selectedRecord.vdieOpeningInch, "vdieOpeningInch") }
                         }
                     }
                 }
@@ -2156,8 +2275,8 @@ Item {
                         Text { text: qsTr("DIE BLOCK HEIGHT"); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
                         Rectangle {
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 90; height: 28; radius: 4; color: "#FFFFFF"; border.color: root.cardBorder; border.width: 1
-                            Text { anchors.centerIn: parent; text: Number(root.selectedRecord.heightInch || 0).toFixed(3) + "\""; font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openNumericInput(qsTr("Die Height (Inch)"), root.selectedRecord.heightInch, function(v) { root.setNumericField("heightInch", v) }) }
+                            Text { anchors.centerIn: parent; text: root.lenTxt(root.selectedRecord.heightInch || 0); font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openLenInput(qsTr("Die Height ") + (root.metric ? "(mm)" : "(Inch)"), root.selectedRecord.heightInch, "heightInch") }
                         }
                     }
                 }
@@ -2170,8 +2289,8 @@ Item {
                         Text { text: qsTr("OVERALL BASE WIDTH"); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
                         Rectangle {
                             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 90; height: 28; radius: 4; color: "#FFFFFF"; border.color: root.cardBorder; border.width: 1
-                            Text { anchors.centerIn: parent; text: Number(root.selectedRecord.overallWidthInch || 0).toFixed(3) + "\""; font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
-                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openNumericInput(qsTr("Overall Width (Inch)"), root.selectedRecord.overallWidthInch, function(v) { root.setNumericField("overallWidthInch", v) }) }
+                            Text { anchors.centerIn: parent; text: root.lenTxt(root.selectedRecord.overallWidthInch || 0); font.pixelSize: 12; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openLenInput(qsTr("Overall Width ") + (root.metric ? "(mm)" : "(Inch)"), root.selectedRecord.overallWidthInch, "overallWidthInch") }
                         }
                     }
                 }
@@ -2197,7 +2316,22 @@ Item {
                     }
                 }
 
-                // 2. Springback Angle
+                // 2. Inside Bend Radius Percentage (stored as a fraction of the die opening, shown as %)
+                Rectangle {
+                    objectName: "material-inside-radius-row"
+                    width: parent.width; height: 40; color: root.cardBgAlt; radius: 4; border.color: root.cardBorder; border.width: 1
+                    Item {
+                        anchors.fill: parent; anchors.margins: 8
+                        Text { text: qsTr("INSIDE BEND RADIUS (% OF DIE)"); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
+                        Rectangle {
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 80; height: 26; radius: 3; color: "#FFFFFF"; border.color: root.greenAccent; border.width: 1
+                            Text { objectName: "material-inside-radius-value"; anchors.centerIn: parent; text: (Number(root.selectedRecord.insideRadiusRuleOfThumb || 0) * 100).toFixed(1) + " %"; font.pixelSize: 11; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openNumericInput(qsTr("Inside Bend Radius (% of die opening)"), Number(root.selectedRecord.insideRadiusRuleOfThumb || 0) * 100, function(val) { var pct = Number(val); if (isFinite(pct) && pct > 0 && pct <= 100) root.setNumericField("insideRadiusRuleOfThumb", pct / 100) }) }
+                        }
+                    }
+                }
+
+                // 3. Springback Angle
                 Rectangle {
                     width: parent.width; height: 40; color: root.cardBgAlt; radius: 4; border.color: root.cardBorder; border.width: 1
                     Item {
@@ -2211,7 +2345,45 @@ Item {
                     }
                 }
 
-                // 3. Active Thickness Tooling Preferences Editor Card
+                // 4. Material angle compensation (UNDERBENT deepens, OVERBENT shallows) + program override
+                Rectangle {
+                    objectName: "material-angle-compensation-card"
+                    width: parent.width; height: 84; color: root.cardBgAlt; radius: 4; border.color: root.cardBorder; border.width: 1
+                    Column {
+                        anchors.fill: parent; anchors.margins: 8; spacing: 6
+                        Item {
+                            width: parent.width; height: 26
+                            Text { text: qsTr("ANGLE COMPENSATION"); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
+                            Row {
+                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+                                Rectangle {
+                                    objectName: "material-angle-direction"
+                                    width: 96; height: 26; radius: 3; color: root.selectedRecord.materialAngleCompensationReversed === true ? root.blueAccent : root.redAccent
+                                    Text { anchors.centerIn: parent; text: root.selectedRecord.materialAngleCompensationReversed === true ? qsTr("UNDERBENT") : qsTr("OVERBENT"); font.pixelSize: 11; font.bold: true; color: "#FFFFFF" }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.setBooleanField("materialAngleCompensationReversed", root.selectedRecord.materialAngleCompensationReversed !== true) }
+                                }
+                                Rectangle {
+                                    width: 70; height: 26; radius: 3; color: "#FFFFFF"; border.color: root.greenAccent; border.width: 1
+                                    Text { objectName: "material-angle-value"; anchors.centerIn: parent; text: Number(root.selectedRecord.materialAngleCompensationDeg || 0).toFixed(1) + "\u00B0"; font.pixelSize: 11; font.bold: true; font.family: "Consolas, monospace"; color: root.ink }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.openNumericInput(qsTr("Angle Compensation (Degrees)"), root.selectedRecord.materialAngleCompensationDeg || 0, function(val) { var deg = Number(val); if (isFinite(deg) && deg >= 0 && deg <= 45) root.setNumericField("materialAngleCompensationDeg", deg) }) }
+                                }
+                            }
+                        }
+                        Item {
+                            width: parent.width; height: 26
+                            Text { text: qsTr("OVERRIDE PROGRAMS"); font.pixelSize: 11; font.bold: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
+                            Rectangle {
+                                objectName: "material-angle-override-toggle"
+                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; width: 70; height: 26; radius: 3
+                                color: root.selectedRecord.materialAngleOverrideEnabled === true ? root.greenAccent : "#9AA3AD"
+                                Text { anchors.centerIn: parent; text: root.selectedRecord.materialAngleOverrideEnabled === true ? qsTr("ON") : qsTr("OFF"); font.pixelSize: 11; font.bold: true; color: "#FFFFFF" }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.setBooleanField("materialAngleOverrideEnabled", root.selectedRecord.materialAngleOverrideEnabled !== true) }
+                            }
+                        }
+                    }
+                }
+
+                // 5. Active Thickness Tooling Preferences Editor Card
                 Rectangle {
                     width: parent.width
                     height: 180
@@ -2226,17 +2398,50 @@ Item {
                         spacing: 8
 
                         // Header with selected thickness label
-                        Row {
+                        Item {
                             width: parent.width
-                            height: 22
-                            spacing: 6
-                            Rectangle { width: 4; height: 16; radius: 2; color: root.greenAccent; anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                text: qsTr("TOOLING PREFERENCE: %1").arg(root.currentThicknessPref ? root.currentThicknessPref.thicknessLabel : qsTr("NONE"))
-                                font.pixelSize: 11
-                                font.bold: true
-                                color: root.ink
+                            height: 24
+                            Row {
+                                anchors.left: parent.left
+                                anchors.right: prefActions.left
+                                anchors.rightMargin: 6
                                 anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+                                Rectangle { width: 4; height: 16; radius: 2; color: root.greenAccent; anchors.verticalCenter: parent.verticalCenter }
+                                Text {
+                                    width: parent.width - 10
+                                    text: qsTr("TOOLING PREFERENCE: %1").arg(root.currentThicknessPref ? root.currentThicknessPref.thicknessLabel : qsTr("NONE"))
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    color: root.ink
+                                    elide: Text.ElideRight
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+                            Row {
+                                id: prefActions
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+                                visible: root.currentThicknessPref !== null
+                                Rectangle {
+                                    width: thkText.implicitWidth + 16; height: 24; radius: 4
+                                    color: "#FFFFFF"; border.color: root.greenAccent; border.width: 1
+                                    Text {
+                                        id: thkText
+                                        anchors.centerIn: parent
+                                        readonly property real tIn: root.prefThicknessIn(root.currentThicknessPref)
+                                        text: qsTr("T = %1").arg(isFinite(tIn) ? root.lenTxt(tIn) : qsTr("SET"))
+                                        font.pixelSize: 11; font.bold: true; color: root.ink
+                                    }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.editThicknessPreferenceValue() }
+                                }
+                                Rectangle {
+                                    width: delText.implicitWidth + 16; height: 24; radius: 4
+                                    color: root.redAccent
+                                    Text { id: delText; anchors.centerIn: parent; text: qsTr("REMOVE"); font.pixelSize: 11; font.bold: true; color: "#FFFFFF" }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.removeThicknessPreference() }
+                                }
                             }
                         }
 
@@ -2246,7 +2451,7 @@ Item {
                             height: 32
                             spacing: 8
 
-                            Text { text: qsTr("Preferred Punch:"); font.pixelSize: 10; font.bold: true; color: root.textSecondary; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: qsTr("Preferred Punch:"); font.pixelSize: 11; font.bold: true; color: root.textSecondary; width: 110; anchors.verticalCenter: parent.verticalCenter }
 
                             Rectangle {
                                 width: parent.width - 120
@@ -2264,7 +2469,7 @@ Item {
                                     anchors.rightMargin: 20
                                     anchors.verticalCenter: parent.verticalCenter
                                     elide: Text.ElideRight
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.bold: true
                                     color: root.ink
                                     text: {
@@ -2278,7 +2483,7 @@ Item {
                                     }
                                 }
 
-                                Text { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: "▼"; font.pixelSize: 9; color: root.textMuted }
+                                Text { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: "▼"; font.pixelSize: 11; color: root.textMuted }
 
                                 MouseArea {
                                     anchors.fill: parent
@@ -2304,7 +2509,7 @@ Item {
                             height: 32
                             spacing: 8
 
-                            Text { text: qsTr("Preferred Die:"); font.pixelSize: 10; font.bold: true; color: root.textSecondary; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: qsTr("Preferred Die:"); font.pixelSize: 11; font.bold: true; color: root.textSecondary; width: 110; anchors.verticalCenter: parent.verticalCenter }
 
                             Rectangle {
                                 width: parent.width - 120
@@ -2322,7 +2527,7 @@ Item {
                                     anchors.rightMargin: 20
                                     anchors.verticalCenter: parent.verticalCenter
                                     elide: Text.ElideRight
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.bold: true
                                     color: root.ink
                                     text: {
@@ -2336,7 +2541,7 @@ Item {
                                     }
                                 }
 
-                                Text { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: "▼"; font.pixelSize: 9; color: root.textMuted }
+                                Text { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; text: "▼"; font.pixelSize: 11; color: root.textMuted }
 
                                 MouseArea {
                                     anchors.fill: parent
@@ -2362,7 +2567,7 @@ Item {
                             height: 32
                             spacing: 8
 
-                            Text { text: qsTr("Punch Clearance %:"); font.pixelSize: 10; font.bold: true; color: root.textSecondary; width: 110; anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: qsTr("Punch Clearance %:"); font.pixelSize: 11; font.bold: true; color: root.textSecondary; width: 110; anchors.verticalCenter: parent.verticalCenter }
 
                             Rectangle {
                                 width: 90

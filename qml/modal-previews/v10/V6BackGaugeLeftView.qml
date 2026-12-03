@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import QtQuick.Shapes
+import "../../core/Units.js" as Units
 
 // =============================================================================
 // BENDCNC V5 PRECISION - BACK GAUGE LEFT PANEL (864 × 638)
@@ -34,11 +35,11 @@ Item {
     // -------------------------------------------------------------------------
     property real simX: appState && appState.backGaugeX !== undefined && isFinite(Number(appState.backGaugeX)) ? Number(appState.backGaugeX) : 4.2500
     property real simR: appState && appState.backGaugeR !== undefined && isFinite(Number(appState.backGaugeR)) ? Number(appState.backGaugeR) : 1.1250
-    readonly property real unitScale: unitStr === "mm" ? 25.4 : 1.0
+    readonly property real unitScale: nativeMm ? 25.4 : 1.0
     readonly property real stageXMax: 17.0 * unitScale
     readonly property real stageRMin: -2.75 * unitScale
     readonly property real stageRMax: 6.0 * unitScale
-    readonly property int stageDecimals: unitStr === "mm" ? 2 : 3
+    readonly property int stageDecimals: metric ? 2 : 3
     property real simMachineX: appState && isFinite(Number(appState.backGaugeMachineX)) && Number(appState.backGaugeMachineX) > 0 ? Number(appState.backGaugeMachineX) : (simX + 1.7500)
     property real simMachineR: appState && isFinite(Number(appState.backGaugeMachineR)) && Number(appState.backGaugeMachineR) > 0 ? Number(appState.backGaugeMachineR) : (simR + 0.8500)
     property bool showMachineCoords: false
@@ -47,10 +48,10 @@ Item {
     property bool isReady: appState ? appState.backGaugeReady : true
     property string selectedProfile: appState ? appState.backGaugeCoordinateSystem : "G54"
     property var profileNames: ({
-        "G54": qsTr("FINGER TIP · G54"),
-        "G55": qsTr("LOWER STEP · G55"),
-        "G56": qsTr("UPPER STEP · G56"),
-        "G57": qsTr("DIE FLUSH · G57"),
+        "G54": qsTr("LOWER FINGER EDGE"),
+        "G55": qsTr("UPPER FINGER EDGE"),
+        "G56": qsTr("LOWER FINGER FACE"),
+        "G57": qsTr("UPPER FINGER FACE"),
         "G58": qsTr("REAR STOP · G58"),
         "G59": qsTr("CUSTOM · G59")
     })
@@ -59,8 +60,18 @@ Item {
     property real jogStepVal: appState && isFinite(Number(appState.jogStep)) ? Number(appState.jogStep) : 0.0100
     property bool jogContinuous: appState ? appState.backGaugeContinuousJog : false
     property real jogSpeedVal: appState && isFinite(Number(appState.jogSpeed)) ? Number(appState.jogSpeed) : 100.0
-    property string unitStr: appState && appState.backGaugeUnit === "MILLIMETER" ? "mm" : "in"
-    property string speedUnitStr: appState && appState.backGaugeUnit === "MILLIMETER" ? "MMM" : "IPM"
+    // Back-gauge values are canonical inches end-to-end (backend emits G20);
+    // mm is a display/entry conversion only.
+    readonly property bool nativeMm: false
+    property bool metric: appState ? (appState.metricUnits === true
+        || appState.backGaugeUnit === "MILLIMETER") : false
+    readonly property real dispFactor: (metric ? 25.4 : 1.0) / (nativeMm ? 25.4 : 1.0)
+    function dl(v) { return Number(v) * dispFactor }
+    function nl(v) { return Number(v) / dispFactor }
+    function ds(v) { return metric ? Number(v) * (nativeMm ? 1.0 : 25.4) / 60.0 : Number(v) / (nativeMm ? 25.4 : 1.0) }
+    function ns(v) { return metric ? Number(v) * 60.0 / (nativeMm ? 1.0 : 25.4) : Number(v) * (nativeMm ? 25.4 : 1.0) }
+    property string unitStr: metric ? "mm" : "in"
+    property string speedUnitStr: metric ? "mm/s" : "IPM"
 
     // Target positions
     property real targetX: simX
@@ -195,9 +206,9 @@ Item {
         if (appState && appState.backGaugeCoordinateDisplayName) {
             var name = appState.backGaugeCoordinateDisplayName(system)
             if (name && name !== system)
-                return name
+                return name + " · " + system
         }
-        return profileNames[system] || system
+        return (profileNames[system] || system) + " · " + system
     }
 
     function triggerJog(axis, dir, pressed) {
@@ -323,7 +334,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: qsTr("2-AXIS CNC · X/R")
                                 color: "white"
-                                font.pixelSize: 9
+                                font.pixelSize: 11
                                 font.bold: true
                             }
                         }
@@ -354,7 +365,7 @@ Item {
                             Text {
                                 text: root.isHomed ? qsTr("HOMED · MACHINE ZERO") : qsTr("NOT HOMED · ALT+H")
                                 color: "white"
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.bold: true
                             }
                         }
@@ -368,14 +379,14 @@ Item {
                     // Profile / Coordinate System Selector Dropdown + Rename Action
                     RowLayout {
                         spacing: 4
-                        Layout.preferredWidth: 205
+                        Layout.preferredWidth: 323
                         height: 32
 
                         ComboBox {
                             id: profileCombo
                             Layout.fillWidth: true
                             Layout.preferredHeight: 32
-                            model: root.appState ? root.appState.backGaugeCoordinateSystems : ["G54", "G55", "G56", "G57", "G58", "G59"]
+                            model: root.appState ? root.appState.backGaugeActiveCoordinateSystems : ["G54", "G55", "G59"]
                             currentIndex: model ? model.indexOf(root.selectedProfile) : 0
 
                             onActivated: function(index) {
@@ -402,7 +413,7 @@ Item {
                                 leftPadding: 8
                                 rightPadding: 16
                                 text: profileCombo.displayText
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.bold: true
                                 color: root.ink
                                 verticalAlignment: Text.AlignVCenter
@@ -435,8 +446,8 @@ Item {
                                 padding: 2
                                 contentItem: ListView {
                                     clip: true
-                                    implicitHeight: Math.min(220, contentHeight)
-                                    model: profileCombo.popup.visible ? profileCombo.delegateModel : null
+                                    implicitHeight: Math.min(220, profileCombo.count * 30)
+                                    model: profileCombo.delegateModel
                                     currentIndex: profileCombo.highlightedIndex
                                     ScrollIndicator.vertical: ScrollIndicator { }
                                 }
@@ -458,7 +469,7 @@ Item {
                                 contentItem: Text {
                                     text: root.profileLabel(modelData)
                                     color: (root.selectedProfile === modelData) ? root.blueAccent : root.ink
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.bold: root.selectedProfile === modelData
                                     verticalAlignment: Text.AlignVCenter
                                     elide: Text.ElideRight
@@ -534,7 +545,9 @@ Item {
                                 onPressed: pencilIcon.requestPaint()
                                 onReleased: pencilIcon.requestPaint()
                                 onClicked: {
-                                    var currentName = root.profileLabel(root.selectedProfile)
+                                    var currentName = root.appState && root.appState.backGaugeCoordinateDisplayName
+                                        ? root.appState.backGaugeCoordinateDisplayName(root.selectedProfile)
+                                        : root.selectedProfile
                                     root.openKeyboard(false, qsTr("RENAME STOP PROFILE"), currentName, function(val) {
                                         if (val && val.trim().length > 0) {
                                             var trimmed = val.trim()
@@ -547,6 +560,45 @@ Item {
                                         }
                                     })
                                 }
+                            }
+                        }
+
+                        // Add Reference Button
+                        Rectangle {
+                            objectName: "backgauge-add-reference"
+                            width: 32
+                            height: 32
+                            radius: 5
+                            color: addRefMa.containsPress ? "#E2E8F0" : "#FFFFFF"
+                            border.color: addRefMa.containsMouse ? root.blueAccent : "#CBD5E1"
+                            Text { anchors.centerIn: parent; text: "+"; font.bold: true; font.pixelSize: 18; color: root.blueAccent }
+                            MouseArea {
+                                id: addRefMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onClicked: root.openKeyboard(false, qsTr("NEW STOP REFERENCE NAME"), "", function(val) {
+                                    if (root.appState && root.appState.addBackGaugeCoordinateSystem)
+                                        root.appState.addBackGaugeCoordinateSystem(val)
+                                })
+                            }
+                        }
+
+                        // Die-height compensation AUTO / MANUAL (switches the reference list)
+                        Rectangle {
+                            objectName: "backgauge-die-comp-toggle"
+                            readonly property bool auto: root.appState ? root.appState.backGaugeDieCompensationAuto : true
+                            width: 78
+                            height: 32
+                            radius: 5
+                            color: auto ? root.greenAccent : "#475569"
+                            Column {
+                                anchors.centerIn: parent
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("DIE COMP"); color: "white"; font.pixelSize: 11; font.bold: true }
+                                Text { anchors.horizontalCenter: parent.horizontalCenter; text: parent.parent.auto ? qsTr("AUTO") : qsTr("MANUAL"); color: "white"; font.pixelSize: 11; font.bold: true }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: if (root.appState) root.appState.setBackGaugeDieCompensationAuto(!parent.auto)
                             }
                         }
                     }
@@ -574,7 +626,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: qsTr("WORK (WCS)")
                                     color: "white"
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                                 MouseArea {
@@ -592,7 +644,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: qsTr("MACHINE (MCS)")
                                     color: "white"
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                                 MouseArea {
@@ -654,9 +706,9 @@ Item {
                                     Layout.minimumWidth: 0
                                     horizontalAlignment: Text.AlignRight
                                     elide: Text.ElideRight
-                                    text: qsTr("ACTIVE DIE: %1 · V=%2\"").arg(root.cleanDieTitle(activeDie.name)).arg(activeDie.vOpening.toFixed(3))
+                                    text: qsTr("ACTIVE DIE: %1 · V=%2").arg(root.cleanDieTitle(activeDie.name)).arg(Units.len(activeDie.vOpening, root.metric, 3, true))
                                     color: root.blueAccent
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                     font.family: "Courier New"
                                 }
@@ -778,7 +830,7 @@ Item {
                                     ctx.setLineDash([])
 
                                     ctx.fillStyle = root.redAccent
-                                    ctx.font = "bold 8px sans-serif"
+                                    ctx.font = "bold 11px sans-serif"
                                     ctx.textAlign = "center"
                                     ctx.fillText("BEND LINE", datumX, 12)
                                     ctx.textAlign = "left"
@@ -834,7 +886,13 @@ Item {
                                     var rPx = (rClamped <= 0)
                                         ? (rClamped * scalePx)
                                         : Math.min(datumY - 16, rClamped * scalePx)
-                                    var baseY = datumY - rPx
+                                    // The selected reference point (edge/face) is what X/R position:
+                                    // shift the finger so that point sits at (stop, datum - R).
+                                    var refPt = (root.appState && root.appState.backGaugeReferencePoint)
+                                        ? root.appState.backGaugeReferencePoint(root.selectedProfile)
+                                        : { dx: 0, dy: 0 }
+                                    stopX -= refPt.dx * scalePx
+                                    var baseY = datumY - rPx + refPt.dy * scalePx
 
                                     // Finger DXF Side Profile Silhouette (Pointing LEFT towards the die):
                                     // dx = 0 is at stopX (pointing left); dx increases to the right towards the back.
@@ -873,15 +931,21 @@ Item {
                                     ctx.stroke()
 
                                     // Active Contact Point Highlight (Orange Bead in contact, subtle locator when clear)
-                                    var inContact = Math.abs(stopX - sheetRight) < 3.5
-                                    ctx.fillStyle = inContact ? root.orangeAccent : "#94A3B8"
+                                    var refPx = fpx(refPt.dx), refPy = fpy(refPt.dy)
+                                    var inContact = Math.abs(refPx - sheetRight) < 3.5
+                                    ctx.fillStyle = inContact ? root.orangeAccent : "#F97316"
+                                    ctx.strokeStyle = "#FFFFFF"
+                                    ctx.lineWidth = 1.5
                                     ctx.beginPath()
-                                    if (root.selectedProfile === "G55" || root.selectedProfile === "G56") {
-                                        ctx.arc(fpx(1.00), fpy(0.375), 3.5, 0, 2 * Math.PI)
-                                    } else {
-                                        ctx.arc(fpx(0.00), fpy(0.00), 3.5, 0, 2 * Math.PI)
-                                    }
+                                    ctx.arc(refPx, refPy, 4.5, 0, 2 * Math.PI)
                                     ctx.fill()
+                                    ctx.stroke()
+                                    ctx.fillStyle = "#C2410C"
+                                    ctx.font = "bold 11px sans-serif"
+                                    ctx.textAlign = "left"
+                                    ctx.fillText(root.profileLabel(root.selectedProfile), refPx + 7, refPy + 12)
+                                    // Measure the X dimension to the reference point.
+                                    stopX = refPx
 
                                     // X Dimension Line from Die Datum (Bend Line) to Finger Stop Face
                                     var dimY = datumY - sheetTPx - 16
@@ -895,9 +959,9 @@ Item {
                                     ctx.stroke()
 
                                     // Coordinate Tags
-                                    ctx.font = "bold 9px sans-serif"
-                                    var xText = "X: " + root.simX.toFixed(root.stageDecimals) + " " + root.unitStr
-                                    var rText = "R: " + root.simR.toFixed(root.stageDecimals) + " " + root.unitStr
+                                    ctx.font = "bold 11px sans-serif"
+                                    var xText = "X: " + root.dl(root.simX).toFixed(root.stageDecimals) + " " + root.unitStr
+                                    var rText = "R: " + root.dl(root.simR).toFixed(root.stageDecimals) + " " + root.unitStr
                                     var midX = (datumX + stopX) / 2
                                     var textX = (stopX - datumX < 50) ? (stopX + 35) : midX
                                     ctx.fillStyle = root.ink
@@ -925,14 +989,35 @@ Item {
                                 function onSelectedRunBendChanged() { stageCanvas.requestPaint() }
                             }
 
+                            // Die-height compensation status (calibration die vs active die)
+                            Text {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                font.pixelSize: 11
+                                font.bold: true
+                                readonly property var app: root.appState
+                                readonly property var cal: app && app.backGaugeCalibrationDie ? app.backGaugeCalibrationDie(root.selectedProfile) : null
+                                readonly property var act: app && app.dieRecordForBend ? app.dieRecordForBend(app.selectedBend) : null
+                                readonly property bool autoRef: app && app.backGaugeReferenceMode ? app.backGaugeReferenceMode(root.selectedProfile) === "AUTO" : false
+                                readonly property real dR: app && app.backGaugeDieCompensationR ? app.backGaugeDieCompensationR(root.selectedProfile, app.selectedBend) : 0
+                                color: !autoRef ? root.textSecondary : (cal ? root.greenAccent : root.orangeDark)
+                                text: !autoRef
+                                    ? qsTr("DIE COMP MANUAL · R as programmed (no die height correction)")
+                                    : (cal ? qsTr("CAL DIE: %1 (%2) · ACTIVE: %3 · ΔR %4")
+                                            .arg(cal.name).arg(Units.len(Number(cal.heightInch), root.metric, 3, true))
+                                            .arg(act ? act.name + " (" + Units.len(act.heightInch, root.metric, 3, true) + ")" : qsTr("unknown"))
+                                            .arg((dR >= 0 ? "+" : "") + Units.len(dR, root.metric, 3, true))
+                                       : qsTr("CAL DIE: not recorded · set R work position with the die installed"))
+                            }
+
                             // Bottom travel envelope status bar
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 8
                                 Text {
-                                    text: qsTr("TRAVEL ENVELOPE: X [0 – %1 %2]").arg(root.stageXMax.toFixed(root.unitStr === "mm" ? 0 : 2)).arg(root.unitStr)
+                                    text: qsTr("TRAVEL ENVELOPE: X [0 – %1 %2]").arg(root.dl(root.stageXMax).toFixed(root.metric ? 0 : 2)).arg(root.unitStr)
                                     color: root.textSecondary
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                                 Item { Layout.preferredWidth: 4 }
@@ -942,9 +1027,9 @@ Item {
                                     horizontalAlignment: Text.AlignRight
                                     elide: Text.ElideRight
                                     readonly property bool inEnvelope: root.simX >= 0 && root.simX <= root.stageXMax && root.simR >= root.stageRMin && root.simR <= root.stageRMax
-                                    text: qsTr("R [%1 – %2 %3] · %4").arg(root.stageRMin.toFixed(root.unitStr === "mm" ? 1 : 2)).arg(root.stageRMax.toFixed(root.unitStr === "mm" ? 1 : 2)).arg(root.unitStr).arg(inEnvelope ? qsTr("CLEARANCE SAFE") : qsTr("OUT OF ENVELOPE"))
+                                    text: qsTr("R [%1 – %2 %3] · %4").arg(root.dl(root.stageRMin).toFixed(root.metric ? 1 : 2)).arg(root.dl(root.stageRMax).toFixed(root.metric ? 1 : 2)).arg(root.unitStr).arg(inEnvelope ? qsTr("CLEARANCE SAFE") : qsTr("OUT OF ENVELOPE"))
                                     color: inEnvelope ? root.greenAccent : root.redAccent
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                             }
@@ -988,9 +1073,9 @@ Item {
                                     Text {
                                         id: jogModeLabel
                                         anchors.centerIn: parent
-                                        text: root.jogContinuous ? qsTr("CONTINUOUS") : (qsTr("STEP ") + root.jogStepVal.toFixed(4) + " " + root.unitStr)
+                                        text: root.jogContinuous ? qsTr("CONTINUOUS") : (qsTr("STEP ") + root.dl(root.jogStepVal).toFixed(root.metric ? 3 : 4) + " " + root.unitStr)
                                         color: root.jogContinuous ? root.redAccent : root.blueAccent
-                                        font.pixelSize: 9
+                                        font.pixelSize: 11
                                         font.bold: true
                                     }
                                 }
@@ -1047,7 +1132,7 @@ Item {
                                             Text {
                                                 text: root.activeDirection.length > 0 ? qsTr("ACTIVE") : qsTr("READY")
                                                 color: root.activeDirection.length > 0 ? "#E0F2FE" : root.greenAccent
-                                                font.pixelSize: 8
+                                                font.pixelSize: 11
                                                 font.bold: true
                                                 Layout.alignment: Qt.AlignHCenter
                                             }
@@ -1091,7 +1176,7 @@ Item {
                                     Text {
                                         text: qsTr("MICRO-NUDGE:")
                                         color: root.textSecondary
-                                        font.pixelSize: 9
+                                        font.pixelSize: 11
                                         font.bold: true
                                         Layout.leftMargin: 4
                                     }
@@ -1147,7 +1232,7 @@ Item {
                                 Text {
                                     text: root.showMachineCoords ? qsTr("VIEW: MACHINE ABSOLUTE") : qsTr("VIEW: WORK ORIGIN")
                                     color: root.blueAccent
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                             }
@@ -1185,16 +1270,16 @@ Item {
                                     ColumnLayout {
                                         spacing: 0
                                         Text {
-                                            text: (root.showMachineCoords ? root.simMachineX : root.simX).toFixed(4)
+                                            text: root.dl(root.showMachineCoords ? root.simMachineX : root.simX).toFixed(root.metric ? 2 : 4)
                                             color: root.ink
                                             font.pixelSize: 22
                                             font.bold: true
                                             font.family: "Monospace"
                                         }
                                         Text {
-                                            text: root.showMachineCoords ? ("WCS: " + root.simX.toFixed(4) + " " + root.unitStr) : ("MCS: " + root.simMachineX.toFixed(4) + " " + root.unitStr)
+                                            text: root.showMachineCoords ? ("WCS: " + root.dl(root.simX).toFixed(root.metric ? 2 : 4) + " " + root.unitStr) : ("MCS: " + root.dl(root.simMachineX).toFixed(root.metric ? 2 : 4) + " " + root.unitStr)
                                             color: root.textSecondary
-                                            font.pixelSize: 9
+                                            font.pixelSize: 11
                                             font.bold: true
                                             font.family: "Monospace"
                                         }
@@ -1212,7 +1297,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: qsTr("ZERO X")
                                             color: "white"
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             font.bold: true
                                         }
                                         MouseArea {
@@ -1234,14 +1319,14 @@ Item {
                                             anchors.centerIn: parent
                                             text: qsTr("SET X")
                                             color: "white"
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             font.bold: true
                                         }
                                         MouseArea {
                                             anchors.fill: parent
                                             onClicked: {
-                                                root.openKeyboard(true, qsTr("SET X WORK POSITION"), root.simX.toFixed(4),
-                                                    function(v) { root.appState.setBackGaugeWorkPosition("X", v) })
+                                                root.openKeyboard(true, qsTr("SET X WORK POSITION"), root.dl(root.simX).toFixed(root.metric ? 2 : 4),
+                                                    function(v) { root.appState.setBackGaugeWorkPosition("X", root.nl(v)) })
                                             }
                                         }
                                     }
@@ -1281,16 +1366,16 @@ Item {
                                     ColumnLayout {
                                         spacing: 0
                                         Text {
-                                            text: (root.showMachineCoords ? root.simMachineR : root.simR).toFixed(4)
+                                            text: root.dl(root.showMachineCoords ? root.simMachineR : root.simR).toFixed(root.metric ? 2 : 4)
                                             color: root.ink
                                             font.pixelSize: 22
                                             font.bold: true
                                             font.family: "Monospace"
                                         }
                                         Text {
-                                            text: root.showMachineCoords ? ("WCS: " + root.simR.toFixed(4) + " " + root.unitStr) : ("MCS: " + root.simMachineR.toFixed(4) + " " + root.unitStr)
+                                            text: root.showMachineCoords ? ("WCS: " + root.dl(root.simR).toFixed(root.metric ? 2 : 4) + " " + root.unitStr) : ("MCS: " + root.dl(root.simMachineR).toFixed(root.metric ? 2 : 4) + " " + root.unitStr)
                                             color: root.textSecondary
-                                            font.pixelSize: 9
+                                            font.pixelSize: 11
                                             font.bold: true
                                             font.family: "Monospace"
                                         }
@@ -1308,7 +1393,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: qsTr("ZERO R")
                                             color: "white"
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             font.bold: true
                                         }
                                         MouseArea {
@@ -1330,14 +1415,14 @@ Item {
                                             anchors.centerIn: parent
                                             text: qsTr("SET R")
                                             color: "white"
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             font.bold: true
                                         }
                                         MouseArea {
                                             anchors.fill: parent
                                             onClicked: {
-                                                root.openKeyboard(true, qsTr("SET R WORK POSITION"), root.simR.toFixed(4),
-                                                    function(v) { root.appState.setBackGaugeWorkPosition("R", v) })
+                                                root.openKeyboard(true, qsTr("SET R WORK POSITION"), root.dl(root.simR).toFixed(root.metric ? 2 : 4),
+                                                    function(v) { root.appState.setBackGaugeWorkPosition("R", root.nl(v)) })
                                             }
                                         }
                                     }
@@ -1372,9 +1457,9 @@ Item {
                                 }
                                 Item { Layout.fillWidth: true }
                                 Text {
-                                    text: root.jogContinuous ? qsTr("CONTINUOUS ACTIVE") : (root.jogStepVal.toFixed(4) + " " + root.unitStr)
+                                    text: root.jogContinuous ? qsTr("CONTINUOUS ACTIVE") : (root.dl(root.jogStepVal).toFixed(root.metric ? 3 : 4) + " " + root.unitStr)
                                     color: root.jogContinuous ? root.redAccent : root.blueAccent
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.bold: true
                                     font.family: "Monospace"
                                 }
@@ -1402,9 +1487,9 @@ Item {
 
                                         Text {
                                             anchors.centerIn: parent
-                                            text: modelData.label
+                                            text: (modelData.val < 0 || !root.metric) ? modelData.label : (modelData.val * 25.4).toFixed(modelData.val < 0.001 ? 3 : (modelData.val < 0.05 ? 2 : 1)) + " mm"
                                             color: "white"
-                                            font.pixelSize: 9
+                                            font.pixelSize: 11
                                             font.bold: true
                                         }
 
@@ -1452,7 +1537,7 @@ Item {
                                         anchors.leftMargin: 6
                                         anchors.rightMargin: 6
                                         Text {
-                                            text: root.jogSpeedVal.toFixed(1)
+                                            text: root.ds(root.jogSpeedVal).toFixed(1)
                                             color: root.ink
                                             font.pixelSize: 11
                                             font.bold: true
@@ -1463,7 +1548,7 @@ Item {
                                         Text {
                                             text: root.speedUnitStr
                                             color: root.blueAccent
-                                            font.pixelSize: 9
+                                            font.pixelSize: 11
                                             font.bold: true
                                         }
                                     }
@@ -1474,8 +1559,8 @@ Item {
                                         hoverEnabled: true
                                         onClicked: {
                                             if (root.appState) {
-                                                root.openKeyboard(true, qsTr("JOG VELOCITY"), root.jogSpeedVal.toFixed(3),
-                                                    function(v) { root.appState.setBackGaugeJogSpeed(Number(v)) })
+                                                root.openKeyboard(true, qsTr("JOG VELOCITY"), root.ds(root.jogSpeedVal).toFixed(root.metric ? 2 : 3),
+                                                    function(v) { root.appState.setBackGaugeJogSpeed(root.ns(v)) })
                                             } else {
                                                 root.jogSpeedVal = root.jogSpeedVal === 100.0 ? 75.0 : 100.0
                                             }
@@ -1508,7 +1593,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: modelData.label
                                             color: "white"
-                                            font.pixelSize: 9
+                                            font.pixelSize: 11
                                             font.bold: true
                                         }
 
@@ -1553,12 +1638,12 @@ Item {
                                 Text {
                                     text: qsTr("PRESETS: ")
                                     color: root.textSecondary
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                 }
                                 Text {
                                     text: qsTr("FLUSH · RETRACT · PARK")
                                     color: root.orangeDark
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                             }
@@ -1581,9 +1666,9 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: 8
                                         anchors.rightMargin: 8
-                                        Text { text: "TARGET X:"; color: root.blueAccent; font.pixelSize: 10; font.bold: true }
+                                        Text { text: "TARGET X:"; color: root.blueAccent; font.pixelSize: 11; font.bold: true }
                                         Text {
-                                            text: root.targetX.toFixed(4)
+                                            text: root.dl(root.targetX).toFixed(root.metric ? 2 : 4)
                                             color: root.ink
                                             font.pixelSize: 14
                                             font.bold: true
@@ -1591,14 +1676,14 @@ Item {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignRight
                                         }
-                                        Text { text: root.unitStr; color: root.textSecondary; font.pixelSize: 9; font.bold: true }
+                                        Text { text: root.unitStr; color: root.textSecondary; font.pixelSize: 11; font.bold: true }
                                     }
                                     MouseArea {
                                         anchors.fill: parent
                                         onClicked: {
                                             if (root.appState) {
-                                                root.openKeyboard(true, qsTr("ENTER TARGET X"), root.targetX.toFixed(4),
-                                                    function(v) { root.targetX = Number(v) })
+                                                root.openKeyboard(true, qsTr("ENTER TARGET X"), root.dl(root.targetX).toFixed(root.metric ? 2 : 4),
+                                                    function(v) { root.targetX = root.nl(v) })
                                             } else {
                                                 root.targetX = root.targetX === 4.25 ? 8.50 : 4.25
                                             }
@@ -1619,9 +1704,9 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: 8
                                         anchors.rightMargin: 8
-                                        Text { text: "TARGET R:"; color: root.purpleAccent; font.pixelSize: 10; font.bold: true }
+                                        Text { text: "TARGET R:"; color: root.purpleAccent; font.pixelSize: 11; font.bold: true }
                                         Text {
-                                            text: root.targetR.toFixed(4)
+                                            text: root.dl(root.targetR).toFixed(root.metric ? 2 : 4)
                                             color: root.ink
                                             font.pixelSize: 14
                                             font.bold: true
@@ -1629,14 +1714,14 @@ Item {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignRight
                                         }
-                                        Text { text: root.unitStr; color: root.textSecondary; font.pixelSize: 9; font.bold: true }
+                                        Text { text: root.unitStr; color: root.textSecondary; font.pixelSize: 11; font.bold: true }
                                     }
                                     MouseArea {
                                         anchors.fill: parent
                                         onClicked: {
                                             if (root.appState) {
-                                                root.openKeyboard(true, qsTr("ENTER TARGET R"), root.targetR.toFixed(4),
-                                                    function(v) { root.targetR = Number(v) })
+                                                root.openKeyboard(true, qsTr("ENTER TARGET R"), root.dl(root.targetR).toFixed(root.metric ? 2 : 4),
+                                                    function(v) { root.targetR = root.nl(v) })
                                             } else {
                                                 root.targetR = root.targetR === 1.125 ? 2.500 : 1.125
                                             }
@@ -1706,7 +1791,7 @@ Item {
                         Text {
                             text: qsTr("Limits:")
                             color: root.ink
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.bold: true
                         }
                         LimitPill {
@@ -1741,7 +1826,7 @@ Item {
                         Text {
                             text: root.appState ? root.appState.backGaugeStatus : (root.activeDirection.length > 0 ? qsTr("MOTION ACTIVE · ") + root.activeDirection : qsTr("READY · CLOSED LOOP SERVO"))
                             color: root.ink
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             font.bold: true
                         }
                     }
@@ -1766,7 +1851,7 @@ Item {
                             Text {
                                 text: qsTr("STOP BACK GAUGE")
                                 color: "white"
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.bold: true
                                 font.letterSpacing: 0.5
                             }
@@ -1841,7 +1926,7 @@ Item {
             anchors.centerIn: parent
             text: parent.text
             color: root.ink
-            font.pixelSize: 9
+            font.pixelSize: 11
             font.bold: true
             font.family: "Monospace"
         }
@@ -1869,7 +1954,7 @@ Item {
             anchors.centerIn: parent
             text: parent.text
             color: root.ink
-            font.pixelSize: 8
+            font.pixelSize: 11
             font.bold: true
         }
 
