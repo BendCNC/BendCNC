@@ -237,23 +237,6 @@ Item {
                         anchors.margins: 12
                         spacing: 12
 
-                        SettingSwitchRow {
-                            title: qsTr("Tool Change: Equal Tonnage Seat (Experimental)")
-                            desc: qsTr("Applies to the RUN tool change and to standalone SEAT: equal force on Y1/Y2 instead of leveling by encoders. Needs firmware with TH:SEATEQ")
-                            checked: root.appState ? root.appState.toolChangeEqualForceSeat : false
-                            onToggled: if (root.appState) root.appState.setToolChangeEqualForceSeat(!root.appState.toolChangeEqualForceSeat)
-                        }
-
-                        SettingOptionRow {
-                            title: qsTr("Tool Change: Seat Tonnage")
-                            desc: qsTr("Total tonnage used to seat punches during the RUN tool change")
-                            currentValue: root.appState ? Number(root.appState.toolChangeSeatTonnage).toFixed(1) + " T" : "1.0 T"
-                            options: ["1.0 T", "1.5 T", "2.0 T", "3.0 T", "5.0 T"]
-                            onOptionSelected: function(opt) {
-                                if (root.appState) root.appState.setToolChangeSeatTonnage(parseFloat(opt))
-                            }
-                        }
-
                         SettingOptionRow {
                             title: qsTr("On-Screen Virtual Keyboard")
                             desc: qsTr("Behavior of touch input keyboard for data fields")
@@ -453,23 +436,41 @@ Item {
                             }
                         }
 
-                        RowLayout {
-                            objectName: "settings-ram-level"
-                            Layout.fillWidth: true
-                            Column {
+                        Rectangle {
+                          objectName: "settings-ram-level"
+                          Layout.fillWidth: true
+                          Layout.preferredHeight: 64
+                          radius: 6
+                          color: "#FFFFFF"
+                          border.color: "#CBD5E1"
+                          border.width: 1
+                          RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 10
+                            ColumnLayout {
                                 Layout.fillWidth: true
+                                spacing: 2
                                 Text {
-                                    text: qsTr("Ram Level Offset (Y2)")
+                                    text: qsTr("RAM LEVEL OFFSET (Y2)")
                                     font.bold: true
-                                    font.pixelSize: 13
+                                    font.pixelSize: 11
                                     color: root.textPrimary
                                 }
                                 Text {
-                                    text: (root.appState && isFinite(root.appState.ramLevelOffset)
-                                        ? Units.len(root.appState.ramLevelOffset, root.metric, 4)
-                                        : qsTr("unknown")) + " — " + qsTr("SAVE LEVEL applies it now if homed, else at HOME")
-                                    font.pixelSize: 11
+                                    text: root.appState && isFinite(root.appState.ramLevelOffset)
+                                        ? Units.len(root.appState.ramLevelOffset, root.metric, 4) : qsTr("UNKNOWN")
+                                    font.bold: true
+                                    font.pixelSize: 18
+                                    font.family: "Monospace"
+                                    color: root.textPrimary
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: qsTr("SAVE LEVEL applies it now if homed, else at HOME")
+                                    font.pixelSize: 10
                                     color: root.textMuted
+                                    elide: Text.ElideRight
                                 }
                             }
                             Button {
@@ -491,6 +492,7 @@ Item {
                                     }
                                 }
                             }
+                          }
                         }
 
                         SettingSwitchRow {
@@ -615,6 +617,23 @@ Item {
                         }
 
                         SettingSwitchRow {
+                            title: qsTr("Tool Change: Equal Tonnage Seat (Experimental)")
+                            desc: qsTr("Applies to the RUN tool change and to standalone SEAT: equal force on Y1/Y2 instead of leveling by encoders")
+                            checked: root.appState ? root.appState.toolChangeEqualForceSeat : false
+                            onToggled: if (root.appState) root.appState.setToolChangeEqualForceSeat(!root.appState.toolChangeEqualForceSeat)
+                        }
+
+                        SettingOptionRow {
+                            title: qsTr("Tool Change: Seat Tonnage")
+                            desc: qsTr("Total tonnage used to seat punches during the RUN tool change")
+                            currentValue: root.appState ? Number(root.appState.toolChangeSeatTonnage).toFixed(1) + " T" : "1.0 T"
+                            options: ["1.0 T", "1.5 T", "2.0 T", "3.0 T", "5.0 T"]
+                            onOptionSelected: function(opt) {
+                                if (root.appState) root.appState.setToolChangeSeatTonnage(parseFloat(opt))
+                            }
+                        }
+
+                        SettingSwitchRow {
                             title: qsTr("Remote RUN Program")
                             desc: qsTr("Allows starting the loaded program from the maintenance socket")
                             checked: root.appState ? root.appState.remoteRunAllowed : false
@@ -733,50 +752,6 @@ Item {
                                 anchors.fill: parent
                                 anchors.margins: 12
                                 spacing: 8
-
-                                Text {
-                                    text: qsTr("CONFIGURED REFERENCE ORIGINS")
-                                    font.bold: true
-                                    font.pixelSize: 11
-                                    color: root.textPrimary
-                                }
-
-                                Text {
-                                    text: qsTr("The back gauge uses industrial G-code reference systems (G54 - G59) for datum calibration against physical finger stops.")
-                                    font.pixelSize: 11
-                                    color: root.textSecondary
-                                    wrapMode: Text.WordWrap
-                                    Layout.fillWidth: true
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 1
-                                    color: "#E2E8F0"
-                                }
-
-                                Repeater {
-                                    model: ["G54 · Standard Backstop Finger", "G55 · Deep Flange Offset", "G56 · Acute Flange Stop", "G57 · Side Gauge Reference"]
-                                    delegate: RowLayout {
-                                        Layout.fillWidth: true
-                                        Rectangle {
-                                            width: 10; height: 10; radius: 5
-                                            color: root.green
-                                        }
-                                        Text {
-                                            text: modelData
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            color: root.textPrimary
-                                        }
-                                    }
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 1
-                                    color: "#E2E8F0"
-                                }
 
                                 // Planner: rear flanges >= this rest on the upper finger ledge (0 = off).
                                 SettingNumericRow {
