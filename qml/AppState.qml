@@ -212,7 +212,7 @@ QtObject {
         ? String(machineFirmware.installedVersion)
         : (machineControl ? String(machineControl.pressFirmwareVersion || "") : "")
     property string machineName: installedFirmwareLabel.length > 0
-        ? "LS-BEND " + installedFirmwareLabel : "LS-BEND"
+        ? installedFirmwareLabel : "LS-BEND"
     property string moduleName: machineControl && machineControl.moduleFirmwareVersion.length > 0
         ? "BACK GAUGE " + machineControl.moduleFirmwareVersion : "BACK GAUGE"
     property string lastConnectionFailureDevice: ""
