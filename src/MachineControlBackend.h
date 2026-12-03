@@ -305,6 +305,8 @@ public:
                                          bool equalForce = false, double target = 1.0);
     Q_INVOKABLE bool stopTonnageHold();
     Q_INVOKABLE bool adjustTonnageHoldTarget(double targetTonnage);
+    // Remote test pedal (fw r36e73 TH:VPEDAL); DOWN must be renewed < 300 ms.
+    bool setRemoteTestPedal(bool down);
     Q_INVOKABLE bool armThcCommissioning(double targetTonnage, double speed, double floor);
     Q_INVOKABLE bool startThcCommissioning();
     Q_INVOKABLE bool heartbeatThcCommissioning();

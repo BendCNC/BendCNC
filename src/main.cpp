@@ -436,6 +436,24 @@ int main(int argc, char *argv[])
                             accepted = control->jogPress(object.value(QStringLiteral("target")).toDouble(),
                                 object.value(QStringLiteral("speed")).toDouble(),
                                 object.value(QStringLiteral("type")).toString());
+                        } else if (command == QStringLiteral("th_arm")) {
+                            accepted = control->startTonnageHold(object.value(QStringLiteral("target")).toDouble(),
+                                object.value(QStringLiteral("bendSpeed")).toDouble(),
+                                object.value(QStringLiteral("jogSpeed")).toDouble());
+                        } else if (command == QStringLiteral("seat_arm")) {
+                            accepted = control->startToolChangeSeat(object.value(QStringLiteral("bendSpeed")).toDouble(),
+                                object.value(QStringLiteral("jogSpeed")).toDouble(),
+                                object.value(QStringLiteral("retractPlane")).toDouble(),
+                                object.value(QStringLiteral("equalForce")).toBool(),
+                                object.value(QStringLiteral("target")).toDouble(1.0));
+                        } else if (command == QStringLiteral("th_target")) {
+                            accepted = control->adjustTonnageHoldTarget(object.value(QStringLiteral("target")).toDouble());
+                        } else if (command == QStringLiteral("th_stop")) {
+                            accepted = control->stopTonnageHold();
+                        } else if (command == QStringLiteral("pedal_down")) {
+                            accepted = control->setRemoteTestPedal(true);
+                        } else if (command == QStringLiteral("pedal_up")) {
+                            accepted = control->setRemoteTestPedal(false);
                         } else if (command == QStringLiteral("run_program")) {
                             // Starts the loaded program through the normal UI RUN
                             // path (all readiness/license guards). Requires

@@ -418,6 +418,8 @@ bool SerialMachineTransport::isWriteFrameAllowed(SerialDeviceDiscovery::DeviceRo
             || isValidatedNativeTonnageHoldFrame(text)
             || frame == QByteArrayLiteral("<TH:HB>\n")
             || isValidatedThTargetFrame(text)
+            || frame == QByteArrayLiteral("<TH:VPEDAL:DOWN>\n")
+            || frame == QByteArrayLiteral("<TH:VPEDAL:UP>\n")
             || isValidatedThcFrame(text)
             || isValidatedToolChangeFrame(text));
     const bool moduleFrame = role == SerialDeviceDiscovery::DeviceRole::Module

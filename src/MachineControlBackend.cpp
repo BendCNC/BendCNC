@@ -2163,6 +2163,14 @@ bool MachineControlBackend::adjustTonnageHoldTarget(double targetTonnage)
     return true;
 }
 
+bool MachineControlBackend::setRemoteTestPedal(bool down)
+{
+    if (!m_pressConnected || (down && m_pressCommandPhase != PressCommandPhase::NativeTonnageHold))
+        return false;
+    return m_pressTransport->writeFrame(down ? QByteArrayLiteral("<TH:VPEDAL:DOWN>\n")
+                                             : QByteArrayLiteral("<TH:VPEDAL:UP>\n"));
+}
+
 bool MachineControlBackend::stopTonnageHold()
 {
     const QString operation = QStringLiteral("tonnage-hold-stop");
