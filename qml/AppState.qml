@@ -206,8 +206,13 @@ QtObject {
         ? "READY_WITH_ALARM" : machineConnectionState
     readonly property string moduleToolbarState: moduleControllerAlarm
         ? "READY_WITH_ALARM" : moduleConnectionState
-    property string machineName: machineControl && machineControl.pressFirmwareVersion.length > 0
-        ? "LS-BEND " + machineControl.pressFirmwareVersion : "LS-BEND"
+    // Build version ("26.12.02.1") of the installed firmware; falls back to
+    // the protocol version the press reports when the build is unknown.
+    readonly property string installedFirmwareLabel: machineFirmware && String(machineFirmware.installedVersion || "").length > 0
+        ? String(machineFirmware.installedVersion)
+        : (machineControl ? String(machineControl.pressFirmwareVersion || "") : "")
+    property string machineName: installedFirmwareLabel.length > 0
+        ? "LS-BEND " + installedFirmwareLabel : "LS-BEND"
     property string moduleName: machineControl && machineControl.moduleFirmwareVersion.length > 0
         ? "BACK GAUGE " + machineControl.moduleFirmwareVersion : "BACK GAUGE"
     property string lastConnectionFailureDevice: ""
@@ -7174,7 +7179,7 @@ QtObject {
                 return false
             var fw = remoteFirmwareImage
             // Customer-facing: "BEND 1.3", never the internal build id (v53-r36e34-...).
-            var newName = friendlyFirmwareName(fw.expectedVersion, fw.version)
+            var newName = String(fw.version || "").length > 0 ? String(fw.version) : friendlyFirmwareName(fw.expectedVersion, "")
             var installedRaw = machineControl && machineControl.pressFirmwareVersion
                 ? String(machineControl.pressFirmwareVersion) : ""
             var notes = String(fw.description || "").replace(/^[A-Za-z0-9._-]+:\s*/, "")
@@ -7184,7 +7189,7 @@ QtObject {
             var sameVersion = installedFirmwareNumber.length > 0
                 && installedFirmwareNumber === firmwareNumber(fw.expectedVersion || fw.version)
             showConfirmation(sameVersion ? "MACHINE FIRMWARE REBUILD" : "MACHINE FIRMWARE UPDATE",
-                      "Installed: " + (installedRaw.length > 0 ? friendlyFirmwareName("[LS-BENDCNC " + installedRaw + "]", installedRaw) : "unknown")
+                      "Installed: " + (installedFirmwareLabel.length > 0 ? installedFirmwareLabel : "unknown")
                       + "\nNew: " + newName + (build ? " (build " + build[1] + ")" : "")
                       + (sameVersion ? "\n\nSame firmware version with a newer build (fixes without a version change)." : "")
                       + (!build && notes.length > 0 ? "\n\nWhat's new: " + notes : "")

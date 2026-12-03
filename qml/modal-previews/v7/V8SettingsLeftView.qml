@@ -1266,7 +1266,8 @@ Item {
                                             Item { Layout.fillWidth: true }
                                             Text {
                                                 text: machineFirmwareBox.reportedVersion.length > 0
-                                                    ? qsTr("INSTALLED: ") + machineFirmwareBox.friendly("[LS-BEND " + machineFirmwareBox.reportedVersion + "]", machineFirmwareBox.reportedVersion)
+                                                    ? qsTr("INSTALLED: ") + (fw && String(fw.installedVersion || "").length > 0 ? String(fw.installedVersion)
+                                            : machineFirmwareBox.friendly("[LS-BEND " + machineFirmwareBox.reportedVersion + "]", machineFirmwareBox.reportedVersion))
                                                     : qsTr("INSTALLED: NOT REPORTED")
                                                 font.bold: true; font.pixelSize: 11; color: root.blue
                                             }
@@ -1314,7 +1315,7 @@ Item {
                                             textRole: ""
                                             function label(img) {
                                                 if (!img) return ""
-                                                var t = String(img.title || img.kind || img.id).toUpperCase() + "  " + machineFirmwareBox.friendly(img.expectedVersion, img.version)
+                                                var t = String(img.title || img.kind || img.id).toUpperCase() + "  " + (img.remote === true ? String(img.version) : machineFirmwareBox.friendly(img.expectedVersion, img.version))
                                                 if (machineFirmwareBox.imageInstalled(img)) t += "  [INSTALLED]"
                                                 if (!img.verified) t += "  [NOT VERIFIED]"
                                                 return t
@@ -1386,7 +1387,7 @@ Item {
                                                                 Text { anchors.centerIn: parent; text: qsTr("INSTALLED"); font.bold: true; font.pixelSize: 11; color: "#FFFFFF" }
                                                             }
                                                         }
-                                                        Text { text: machineFirmwareBox.friendly(modelData.expectedVersion, modelData.version); font.pixelSize: 11; color: root.textSecondary; elide: Text.ElideRight; Layout.fillWidth: true }
+                                                        Text { text: modelData.remote === true ? String(modelData.version) : machineFirmwareBox.friendly(modelData.expectedVersion, modelData.version); font.pixelSize: 11; color: root.textSecondary; elide: Text.ElideRight; Layout.fillWidth: true }
                                                         Text {
                                                             text: modelData.verified ? qsTr("SHA ") + String(modelData.sha256).substring(0, 12)
                                                                 : qsTr("NOT VERIFIED: ") + modelData.verifyError

@@ -32,6 +32,9 @@ class MachineFirmwareBackend final : public QObject
     Q_PROPERTY(QString flashMessage READ flashMessage NOTIFY flashStateChanged)
     Q_PROPERTY(QString flashLogTail READ flashLogTail NOTIFY flashStateChanged)
     Q_PROPERTY(QString appliedHash READ appliedHash NOTIFY flashStateChanged)
+    // Build version of the installed firmware ("26.12.02.1"), from the
+    // flasher label of the last successful job; empty when unknown.
+    Q_PROPERTY(QString installedVersion READ installedVersion NOTIFY flashStateChanged)
     Q_PROPERTY(QString pendingImageId READ pendingImageId NOTIFY flashStateChanged)
     Q_PROPERTY(QString pendingExpectedVersion READ pendingExpectedVersion NOTIFY flashStateChanged)
     // Remote channel (stable/beta) updates of the CURRENT firmware. Images are
@@ -56,6 +59,7 @@ public:
     QString flashMessage() const { return m_message; }
     QString flashLogTail() const { return m_logTail; }
     QString appliedHash() const { return m_appliedHash; }
+    QString installedVersion() const { return m_installedVersion; }
     QString pendingImageId() const { return m_pendingImageId; }
     QString pendingExpectedVersion() const { return m_pendingExpectedVersion; }
     bool remoteUpdatesEnabled() const { return m_remoteEnabled; }
@@ -114,6 +118,7 @@ private:
     QString m_message;
     QString m_logTail;
     QString m_appliedHash;
+    QString m_installedVersion;
     QString m_statusTargetHash;
     QString m_jobId;
     QString m_pendingImageId;
