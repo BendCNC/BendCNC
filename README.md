@@ -327,3 +327,5 @@ License, or (at your option) any later version. See [LICENSE](LICENSE).
 Bundled fonts (Fira Sans, Noto) are licensed under the SIL Open Font License.
 
 - Tool change: `Tool Change: Seat Tonnage` setting (1.0-5.0 T, persisted `toolChangeSeatTonnage`) sets the RUN tool-change SEAT target; Equal Tonnage Seat applies to RUN tool change and standalone SEAT.
+
+- 2026-12-02: v10 ColumnRightView restored from the designer source v7-gemini-precision (STATUS header, BEND/JOG SPEED colored EDIT cards, colored RETRACT/ADVANCE/HOMED/STOP). Keeps the backend inch bgUnit fix. Previous version in _archive/ColumnRightView.pre-status-restore-20261202.qml.

@@ -65,8 +65,7 @@ Item {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "LIVE"; color: "white"; font.bold: true; font.pixelSize: 16 }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: "REPORT"; color: "white"; font.pixelSize: 16 }
+            Text { anchors.verticalCenter: parent.verticalCenter; text: "STATUS"; color: "white"; font.bold: true; font.pixelSize: 16 }
         }
 
         MachineStatePanel {
@@ -121,7 +120,7 @@ Item {
             positionAvailable: appState ? appState.backGaugePositionAvailable : false
             posX: appState ? appState.backGaugeX : 0.0000
             posR: appState ? appState.backGaugeR : 0.0000
-            bgUnit: "in" // backend positions are always inches
+            bgUnit: "in" // backend positions are always inches) : "in"
             metric: appState ? appState.metricUnits === true : false
         }
         OpenMeasurementButton {
@@ -240,7 +239,7 @@ Item {
             Row {
                 anchors.centerIn: parent
                 spacing: 1
-                Text { objectName: "panel-input-requirement"; anchors.verticalCenter: parent.verticalCenter; width: columnRight.physicalInputsRequired ? 100 : 40; text: columnRight.physicalInputsRequired ? qsTr("PHYSICAL\nTWO-HAND\nREQUIRED") : qsTr("FOOT\nPEDAL\nCONTROL"); color: "white"; font.bold: true; font.pixelSize: 11; horizontalAlignment: Text.AlignHCenter; lineHeight: 0.82 }
+                Text { objectName: "panel-input-requirement"; anchors.verticalCenter: parent.verticalCenter; width: columnRight.physicalInputsRequired ? 100 : 40; text: columnRight.physicalInputsRequired ? qsTr("PHYSICAL\nTWO-HAND\nREQUIRED") : qsTr("FOOT\nPEDAL\nCONTROL"); color: "white"; font.bold: true; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter; lineHeight: 0.82 }
                 VectorIcon { visible: !columnRight.physicalInputsRequired; anchors.verticalCenter: parent.verticalCenter; type: "arrow-down"; size: 22; color: red }
                 VectorIcon { visible: !columnRight.physicalInputsRequired; anchors.verticalCenter: parent.verticalCenter; type: "arrow-up"; size: 22; color: "white" }
                 VectorIcon { visible: !columnRight.physicalInputsRequired; anchors.verticalCenter: parent.verticalCenter; type: "arrow-down"; size: 22; color: red }
@@ -646,7 +645,7 @@ Item {
                     text: "PART / CALIB"
                     color: "#D1E7F5"
                     font.bold: true
-                    font.pixelSize: 11
+                    font.pixelSize: 9
                 }
             }
         }
@@ -680,65 +679,95 @@ Item {
                 width: columnRight.userControlColumnWidth
                 height: parent.height
                 radius: metrics.panelRadius
-                color: headerGrey
-                border.color: bendMouse.containsMouse ? Qt.lighter(blue, 1.25) : "#5A5D64"
+                color: "#2C7FB8"
+                border.color: bendMouse.containsMouse ? "white" : "transparent"
                 border.width: 1
                 scale: bendMouse.pressed ? 0.97 : 1.0
                 Behavior on scale { NumberAnimation { duration: 80 } }
-                Behavior on border.color { ColorAnimation { duration: 120 } }
 
                 Column {
                     anchors.fill: parent
-                    anchors.margins: 5
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    anchors.topMargin: 6
+                    anchors.bottomMargin: 6
                     spacing: 3
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        height: 14
-                        verticalAlignment: Text.AlignVCenter
-                        text: qsTr("BEND SPEED")
-                        color: "white"
-                        font.bold: true
-                        font.pixelSize: 11
-                        opacity: 0.95
-                    }
-
-                    Rectangle {
-                        id: bendValBox
+                    Item {
                         width: parent.width
-                        height: parent.height - 14 - parent.spacing
-                        radius: metrics.smallRadius
-                        color: "white"
-                        border.color: bendMouse.containsMouse ? blue : "#CBD5E1"
-                        border.width: 1
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 4
-
+                        height: 14
+                        Text {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("BEND SPEED")
+                            color: "white"
+                            font.bold: true
+                            font.pixelSize: 10
+                            opacity: 0.95
+                        }
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: speedPanel.appState && speedPanel.appState.ramSpeedCanEdit
+                            height: 14
+                            width: bendEditText.implicitWidth + 8
+                            radius: 3
+                            color: Qt.rgba(0, 0, 0, 0.25)
                             Text {
-                                anchors.baseline: bendUnit.baseline
-                                text: speedPanel.dispSpeed(speedPanel.bendSpeed)
-                                color: ink
+                                id: bendEditText
+                                anchors.centerIn: parent
+                                text: qsTr("EDIT")
+                                color: "white"
                                 font.bold: true
-                                font.pixelSize: 16
-                            }
-
-                            Text {
-                                id: bendUnit
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: speedPanel.metric ? qsTr("mm/s") : qsTr("IPM")
-                                color: "#64748B"
-                                font.bold: true
-                                font.pixelSize: 11
+                                font.pixelSize: 9
                             }
                         }
+                    }
 
+                    Item {
+                        width: parent.width
+                        height: parent.height - 14 - 3 - 2 * parent.spacing
+                        Row {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: speedPanel.dispSpeed(speedPanel.bendSpeed)
+                                color: "white"
+                                font.bold: true
+                                font.pixelSize: 21
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: 3
+                                text: speedPanel.metric ? qsTr("mm/s") : qsTr("IPM")
+                                color: "white"
+                                font.bold: true
+                                font.pixelSize: 11
+                                opacity: 0.9
+                            }
+                        }
                         TextField {
                             id: bendField
                             objectName: "bend-speed-field"
                             visible: false
                             text: speedPanel.dispSpeed(speedPanel.bendSpeed)
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 3
+                        radius: 1.5
+                        color: Qt.rgba(0, 0, 0, 0.22)
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            width: Math.max(0, Math.min(parent.width, parent.width * Number(speedPanel.bendSpeed) / 15.0))
+                            radius: 1.5
+                            color: "white"
                         }
                     }
                 }
@@ -775,65 +804,95 @@ Item {
                 width: columnRight.userControlColumnWidth
                 height: parent.height
                 radius: metrics.panelRadius
-                color: headerGrey
-                border.color: jogMouse.containsMouse ? Qt.lighter(blue, 1.25) : "#5A5D64"
+                color: "#0E9F9A"
+                border.color: jogMouse.containsMouse ? "white" : "transparent"
                 border.width: 1
                 scale: jogMouse.pressed ? 0.97 : 1.0
                 Behavior on scale { NumberAnimation { duration: 80 } }
-                Behavior on border.color { ColorAnimation { duration: 120 } }
 
                 Column {
                     anchors.fill: parent
-                    anchors.margins: 5
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    anchors.topMargin: 6
+                    anchors.bottomMargin: 6
                     spacing: 3
 
-                    Text {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        height: 14
-                        verticalAlignment: Text.AlignVCenter
-                        text: qsTr("JOG SPEED")
-                        color: "white"
-                        font.bold: true
-                        font.pixelSize: 11
-                        opacity: 0.95
-                    }
-
-                    Rectangle {
-                        id: jogValBox
+                    Item {
                         width: parent.width
-                        height: parent.height - 14 - parent.spacing
-                        radius: metrics.smallRadius
-                        color: "white"
-                        border.color: jogMouse.containsMouse ? blue : "#CBD5E1"
-                        border.width: 1
-
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 4
-
+                        height: 14
+                        Text {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("JOG SPEED")
+                            color: "white"
+                            font.bold: true
+                            font.pixelSize: 10
+                            opacity: 0.95
+                        }
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: speedPanel.appState && speedPanel.appState.ramSpeedCanEdit
+                            height: 14
+                            width: jogEditText.implicitWidth + 8
+                            radius: 3
+                            color: Qt.rgba(0, 0, 0, 0.25)
                             Text {
-                                anchors.baseline: jogUnit.baseline
-                                text: speedPanel.dispSpeed(speedPanel.jogSpeed)
-                                color: ink
+                                id: jogEditText
+                                anchors.centerIn: parent
+                                text: qsTr("EDIT")
+                                color: "white"
                                 font.bold: true
-                                font.pixelSize: 16
-                            }
-
-                            Text {
-                                id: jogUnit
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: speedPanel.metric ? qsTr("mm/s") : qsTr("IPM")
-                                color: "#64748B"
-                                font.bold: true
-                                font.pixelSize: 11
+                                font.pixelSize: 9
                             }
                         }
+                    }
 
+                    Item {
+                        width: parent.width
+                        height: parent.height - 14 - 3 - 2 * parent.spacing
+                        Row {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: speedPanel.dispSpeed(speedPanel.jogSpeed)
+                                color: "white"
+                                font.bold: true
+                                font.pixelSize: 21
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: 3
+                                text: speedPanel.metric ? qsTr("mm/s") : qsTr("IPM")
+                                color: "white"
+                                font.bold: true
+                                font.pixelSize: 11
+                                opacity: 0.9
+                            }
+                        }
                         TextField {
                             id: jogField
                             objectName: "jog-speed-field"
                             visible: false
                             text: speedPanel.dispSpeed(speedPanel.jogSpeed)
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 3
+                        radius: 1.5
+                        color: Qt.rgba(0, 0, 0, 0.22)
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            width: Math.max(0, Math.min(parent.width, parent.width * Number(speedPanel.jogSpeed) / 15.0))
+                            radius: 1.5
+                            color: "white"
                         }
                     }
                 }
@@ -1217,7 +1276,7 @@ Item {
                     ShapePath {
                         strokeColor: "transparent"
                         fillColor: pedalIndRoot.active ? "#86EFAC" : "#94A3B8"
-                        fillRule: ShapePath.EvenOddFill
+                        fillRule: ShapePath.OddEvenFill
                         Behavior on fillColor { ColorAnimation { duration: 140 } }
                         PathSvg { path: pedalIndRoot.pedalPath }
                         scale: Qt.size(0.20, 0.20)
@@ -1245,7 +1304,7 @@ Item {
                     ShapePath {
                         strokeColor: "transparent"
                         fillColor: pedalIndRoot.active ? "#4ADE80" : "#E2E8F0"
-                        fillRule: ShapePath.EvenOddFill
+                        fillRule: ShapePath.OddEvenFill
                         Behavior on fillColor { ColorAnimation { duration: 140 } }
                         PathSvg { path: pedalIndRoot.footPath }
                         scale: Qt.size(0.20, 0.20)
