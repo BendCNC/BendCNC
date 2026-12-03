@@ -783,7 +783,7 @@ Item {
 
 
 
-                        RunLeftView {
+                        Production.RunView {
 
                             id: runViewV5
 
@@ -1165,7 +1165,7 @@ Item {
 
 
 
-                        V9CreateBendLeftView {
+                        V7CreateBendLeftView {
 
                             id: createBendViewV9
 
@@ -1693,7 +1693,7 @@ Item {
 
 
 
-                        ManualLeftView {
+                        Production.ManualModeView {
 
                             id: manualViewV5
 
@@ -1702,14 +1702,6 @@ Item {
                             anchors.fill: parent
 
                             appState: previewState
-
-                            designerInteractive: true
-
-                            onCalibrationRequested: root.selectedPreview = "CALIBRATION"
-
-                            onBleedRequested: root.selectedPreview = "BLEED"
-
-                            onFineTuneRequested: root.selectedPreview = "THC_LIVE_TUNING"
 
                         }
 
@@ -1875,7 +1867,7 @@ Item {
 
 
 
-                        V9SettingsLeftView {
+                        V8SettingsLeftView {
 
                             id: settingsViewV9
 

@@ -6,7 +6,10 @@ Production views import only `modal-previews/v10` (alias `V10`): ColumnRightView
 (+RamDroView), V6BackGaugeLeftView, V6ToolsLeftView, V7CreateBendLeftView,
 V7ProgramsLeftView and V8SettingsLeftView. The Modal Designer (LATEST or
 `--modal-preview --modal-preview-version=v10`) loads these same files, so edits in
-`v10` show up in both the designer and the app. v1–v8 are historical. The
+`v10` show up in both the designer and the app. In `v10/PreviewScene.qml` the RUN,
+CREATE BEND, MANUAL and SETTINGS pages render the production components
+(`Production.RunView`, V7CreateBendLeftView, `Production.ManualModeView`,
+V8SettingsLeftView). The `RUN_PROPOSAL_*` cockpit pages are still design proposals. v1–v8 are historical. The
 replaced v10 drafts are kept in `v10/_archive/`.
 
 `current/` renders the actual production popup components with simulated state.
