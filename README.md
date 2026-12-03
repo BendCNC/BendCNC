@@ -1,11 +1,11 @@
-# BendCNC
+﻿# BendCNC
 
 BendCNC is the operator HMI for the **Titan 25T** CNC hydraulic press brake, written in
 **Qt 6 / QML / C++**. One code base runs on the machine panel (an ARM64 Linux single-board
 computer such as the Orange Pi 3B with a touch screen), on Windows / Linux PCs for offline
 programming and simulation, and on Android tablets connected to the controller over USB serial.
 
-> ⚠️ **SAFETY WARNING**
+> âš ï¸ **SAFETY WARNING**
 > This software commands a hydraulic press brake. Use it only with the machine's hardware
 > safety systems in place. You use this software entirely at your own risk (see the GPL-3.0
 > "no warranty" clauses).
@@ -38,59 +38,59 @@ programming and simulation, and on Android tablets connected to the controller o
 
 ## Features
 
-- **Run** — execute programs bend by bend with live ram/back-gauge DRO, tonnage and a 3D
+- **Run** â€” execute programs bend by bend with live ram/back-gauge DRO, tonnage and a 3D
   simulation of each bend (part, punch, die and back-gauge fingers).
-- **Programs** — library of saved bend programs.
-- **Create bend** — edit bends: angle, material, thickness, flange length, back-gauge position,
+- **Programs** â€” library of saved bend programs.
+- **Create bend** â€” edit bends: angle, material, thickness, flange length, back-gauge position,
   dwell, tonnage.
-- **Tools** — punch and die catalog.
-- **Back gauge** — back-gauge jog and positioning.
-- **Manual** — manual ram/back-gauge jog, measurement and calibration. The measurement modal
+- **Tools** â€” punch and die catalog.
+- **Back gauge** â€” back-gauge jog and positioning.
+- **Manual** â€” manual ram/back-gauge jog, measurement and calibration. The measurement modal
   shows Y1/Y2 skew and the ram tilt angle (atan(skew / 33 in cylinder spacing)) with the low side.
   **SEAT** (Constant tonnage hold row) seats the punches outside a program: same pedal-owned
-  firmware seat as the RUN tool change, sent as `TH:SEATEQ` when Settings → Tool Change: Equal
-  Tonnage Seat (Experimental) is on (Settings → DISPLAY). Requires Manual enabled with the press
+  firmware seat as the RUN tool change, sent as `TH:SEATEQ` when Settings â†’ Tool Change: Equal
+  Tonnage Seat (Experimental) is on (Settings â†’ DISPLAY). Requires Manual enabled with the press
   homed and idle.
   While a Manual Constant Tonnage Hold is armed or running, each tap of the **left palm switch
   lowers the target by 0.5 T** and each tap of the **right palm switch raises it by 0.5 T**
-  (range 0.5–24 T). The new value also shows in the target field and takes effect live through
+  (range 0.5â€“24 T). The new value also shows in the target field and takes effect live through
   `TH:TGT:<T>` (firmware r36e66+). A rejection (`{TH:TGT:REJECTED}`) does not end the hold.
    Requires firmware r36e67+ for reliable short taps: the controller latches each palm press until a
    status frame carrying it is written (r36e66 could drop taps between 300 ms frames under busy TX).
-   The serial transport allowlist accepts exactly `<TH:TGT:T.TT>` (0.5–24 T); before this the frame
+   The serial transport allowlist accepts exactly `<TH:TGT:T.TT>` (0.5â€“24 T); before this the frame
    was rejected locally (`result=disabled`) and the TARGET display never changed. The TARGET field in
    Manual shows the live value after each accepted tap.
    The same palm taps also work during the Manual **SEAT** (standalone seat); firmware r36e69+
    accepts `TH:TGT` while a SEAT is active. Firmware r36e69 also adds a hard over-target guard:
    above target + 0.03 T no TH/SEAT path may command further descent (2026-12-03 a 1.00 T SEAT
-   overshot to 2.15 T because the contact profile skipped the rate brake).
+   overshot to 2.15 T). Root cause (fixed in r36e70): the r36e59 SEAT 0.45 IPM breakaway floor was written into the force-loop state, so the loop learned it as holding authority (ha=0.450 at 0.93 T) and kept descending. The floor is now dispatch-only and the over-target guard only zeroes the dispatched descent, leaving normal TH regulation unchanged.
    Firmware r36e68 also exempts Manual pedal TH RELEASE LOAD from the fine-leveling stall timeout
    (it aborted with `TH:ERROR:NO_PROGRESS mask=4` on a steady 2.9 mil split while both rams rose);
    the absolute 0.025 in split abort still applies.
   This does not apply in Measure/Calibrate, RUN, or SEAT.
-- **Tool change TOUCH backoff** — 0.010 in (default, same as ADVANCE contact release) or
+- **Tool change TOUCH backoff** â€” 0.010 in (default, same as ADVANCE contact release) or
   0.100 in. Requires firmware 1.0.48 or newer.
-- **RUN tool change steps** — (1) pedal: the punch touches the die and backs off; (2) pedal
+- **RUN tool change steps** â€” (1) pedal: the punch touches the die and backs off; (2) pedal
   released: the ram holds its position and split (firmware r36e61+) while the operator swaps the
   tooling and snugs the clamp screws by hand; (3) pedal: tonnage hold to the seat target, then
   fully tighten the screws and release.
-- **Ram level** — in Calibrate (known uniform piece spanning the full tooling length), after
-  the calibration completes **SAVE LEVEL** adds the averaged Y1−Y2 of the accepted samples to the
-  Y2 offset in controller EEPROM (firmware `$L=`, max ±0.100 in). Takes effect at the next HOME.
+- **Ram level** â€” in Calibrate (known uniform piece spanning the full tooling length), after
+  the calibration completes **SAVE LEVEL** adds the averaged Y1âˆ’Y2 of the accepted samples to the
+  Y2 offset in controller EEPROM (firmware `$L=`, max Â±0.100 in). Takes effect at the next HOME.
   Settings shows the stored offset and **RESET** sets it back to 0 (also at the next HOME).
-- **CAD import** — open `.bend` files from the Fusion add-in; automatic bend sequence,
+- **CAD import** â€” open `.bend` files from the Fusion add-in; automatic bend sequence,
   orientation and gauging. Search, new folder and rename open the on-screen keyboard.
-- **On-screen keyboard** — shown in an overlay layer, above modal dialogs.
-- **Settings** — units (inch/mm), speeds, safety, serial port, display sleep, Wi-Fi (panel).
-- **Firmware** — firmware version check / update from the panel.
-- **Simulation mode** — without a press connected the app runs in simulation, so every screen can
+- **On-screen keyboard** â€” shown in an overlay layer, above modal dialogs.
+- **Settings** â€” units (inch/mm), speeds, safety, serial port, display sleep, Wi-Fi (panel).
+- **Firmware** â€” firmware version check / update from the panel.
+- **Simulation mode** â€” without a press connected the app runs in simulation, so every screen can
   be used on a PC.
 
 ### Back-gauge units
 
 Back-gauge positions, jog step, jog speed and SET values are canonical inches end-to-end. The
 native backend always emits G20 and scales GRBL reports accordingly. Selecting MILLIMETER (or
-metric units) only converts display and keyboard entry (mm → in before any command). This applies
+metric units) only converts display and keyboard entry (mm â†’ in before any command). This applies
 since 1.0.61; before that, a MILLIMETER setting sent mm numbers as G20 inches.
 
 ---
@@ -223,7 +223,7 @@ On a kiosk panel without a desktop, run with `-platform eglfs` (or `linuxfb`), f
 
 ### Android
 
-Install the Qt *Android arm64-v8a* kit, Android SDK/NDK (via Qt Creator → Preferences → Devices →
+Install the Qt *Android arm64-v8a* kit, Android SDK/NDK (via Qt Creator â†’ Preferences â†’ Devices â†’
 Android), then:
 
 ```sh
@@ -239,7 +239,7 @@ directory (manifest, icons) can be passed with `-DBENDCNC_ANDROID_PACKAGE_DIR=<d
 
 | Option | Default | Meaning |
 |---|---|---|
-| `BENDCNC_LICENSING` | `OFF` | Enables the license client. Requires `BENDCNC_LICENSE_SERVER` and `BENDCNC_LICENSE_PUBKEY` (Ed25519, base64) and OpenSSL. Leave OFF for normal builds — no server or keys are part of this repository. |
+| `BENDCNC_LICENSING` | `OFF` | Enables the license client. Requires `BENDCNC_LICENSE_SERVER` and `BENDCNC_LICENSE_PUBKEY` (Ed25519, base64) and OpenSSL. Leave OFF for normal builds â€” no server or keys are part of this repository. |
 | `BENDCNC_REQUIRE_CANVAS_PAINTER` | `OFF` | Fail configuration if the Qt CanvasPainter module is missing (otherwise it is used when available). |
 
 ---
@@ -330,7 +330,7 @@ machine-facing changes were tested.
 
 ## License
 
-Copyright (C) 2026 BendCNC — <support@bendcnc.com>
+Copyright (C) 2026 BendCNC â€” <support@bendcnc.com>
 
 This program is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3 of the
