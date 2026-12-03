@@ -51,6 +51,11 @@ programming and simulation, and on Android tablets connected to the controller o
   firmware seat as the RUN tool change, sent as `TH:SEATEQ` when Settings → Tool Change: Equal
   Tonnage Seat (Experimental) is on (Settings → DISPLAY). Requires Manual enabled with the press
   homed and idle.
+  While a Manual Constant Tonnage Hold is armed or running, each tap of the **left palm switch
+  lowers the target by 0.5 T** and each tap of the **right palm switch raises it by 0.5 T**
+  (range 0.5–24 T). The new value also shows in the target field and takes effect live through
+  `TH:TGT:<T>` (firmware r36e66+). A rejection (`{TH:TGT:REJECTED}`) does not end the hold.
+  This does not apply in Measure/Calibrate, RUN, or SEAT.
 - **Tool change TOUCH backoff** — 0.010 in (default, same as ADVANCE contact release) or
   0.100 in. Requires firmware 1.0.48 or newer.
 - **RUN tool change steps** — (1) pedal: the punch touches the die and backs off; (2) pedal

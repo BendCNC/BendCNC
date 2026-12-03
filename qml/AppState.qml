@@ -987,8 +987,32 @@ QtObject {
         handleRunToolChangeStateChanged()
         handleStandaloneSeatStateChanged()
     }
-    onLeftSafetyJogChanged: handleRunToolChangeJogInput()
-    onRightSafetyJogChanged: handleRunToolChangeJogInput()
+    onLeftSafetyJogChanged: {
+        handleRunToolChangeJogInput()
+        if (leftSafetyJog) nudgeTonnageHoldTarget(-0.5)
+    }
+    onRightSafetyJogChanged: {
+        handleRunToolChangeJogInput()
+        if (rightSafetyJog) nudgeTonnageHoldTarget(0.5)
+    }
+
+    // Manual Constant Tonnage Hold: each palm-switch tap during the hold
+    // changes the live target (left -0.5 T, right +0.5 T) via TH:TGT (r36e66).
+    function nudgeTonnageHoldTarget(delta) {
+        if (!tonnageHoldActive || manualMeasurementVisible || runActive || tonnageHoldStopRequested)
+            return false
+        var current = isFinite(tonnageHoldActiveTarget) ? tonnageHoldActiveTarget : tonnageHoldTarget
+        var next = Math.max(0.5, Math.min(24.0, Math.round((current + delta) * 2) / 2))
+        if (next === current)
+            return false
+        if (!offlineSimulationEnabled
+                && (!machineControl || !machineControl.adjustTonnageHoldTarget(next)))
+            return false
+        tonnageHoldActiveTarget = next
+        tonnageHoldTarget = next
+        log("MANUAL", "Tonnage hold target " + next.toFixed(1) + " T (palm " + (delta < 0 ? "left" : "right") + ")")
+        return true
+    }
     onBendJogPedalChanged: {
         handleRunToolChangePedal()
         if (physicalRunWaitAction === "NEXT_BEND_PEDAL_TAP")

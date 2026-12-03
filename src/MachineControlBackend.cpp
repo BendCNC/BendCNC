@@ -2149,6 +2149,20 @@ bool MachineControlBackend::handleToolChangeFrame(const QString &line)
     return true;
 }
 
+// Live setpoint change of the running Manual TH (firmware r36e66 TH:TGT).
+// Not a new operation: the hold keeps its lease, heartbeat and deadlines.
+bool MachineControlBackend::adjustTonnageHoldTarget(double targetTonnage)
+{
+    if (!m_pressConnected || m_pressCommandPhase != PressCommandPhase::NativeTonnageHold
+        || !std::isfinite(targetTonnage) || targetTonnage < 0.5 || targetTonnage > 24.0)
+        return false;
+    const QByteArray frame = QStringLiteral("<TH:TGT:%1>\n").arg(targetTonnage, 0, 'f', 2).toLatin1();
+    if (!m_pressTransport->writeFrame(frame))
+        return false;
+    m_tonnageHoldTarget = targetTonnage;
+    return true;
+}
+
 bool MachineControlBackend::stopTonnageHold()
 {
     const QString operation = QStringLiteral("tonnage-hold-stop");
@@ -4454,6 +4468,10 @@ void MachineControlBackend::handlePressFrame(const QByteArray &frame)
                        || status == QStringLiteral("HOLDING")) {
                 if (m_pressCommandPhase == PressCommandPhase::NativeTonnageHold)
                     acknowledgeCommandOperation();
+            } else if (status.startsWith(QStringLiteral("TGT:"))) {
+                // Live target ack/rejection; never fatal to the hold.
+                if (status == QStringLiteral("TGT:REJECTED"))
+                    qWarning("TH:TGT rejected by firmware");
             } else if (status == QStringLiteral("HB")) {
                 // Only an explicit firmware acknowledgement validates a host
                 // lease renewal. Telemetry and malformed TH frames cannot.
