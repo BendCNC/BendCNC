@@ -12,6 +12,8 @@ CREATE BEND, MANUAL and SETTINGS pages render the production components
 V8SettingsLeftView). The `RUN_PROPOSAL_*` cockpit pages are still design proposals. v1–v8 are historical. The
 replaced v10 drafts are kept in `v10/_archive/`.
 
+CREATE BEND (2026-12-02) uses the Precision studio design from the designer`s`n`v10-gemini-precision/CreateBendLeftView.qml` (previous production view archived as`n`_archive/V7CreateBendLeftView.pre-designer-20261202.qml`). Its LIVE PREVIEW draws the real`ncatalog punch/die DXF outlines (`AppState.cadPunchSilhouette` / `cadDieSilhouette`, same as`nthe RUN canvas) to scale with the material thickness and the air-bend depth for the angle;`ntools without a DXF fall back to a generic outline from `heightInch`/`vdieOpeningInch`.`nNot yet ported from the previous view: metric display of lengths.
+
 `current/` renders the actual production popup components with simulated state.
 It is the exact visual reference and should not contain alternate designs.
 

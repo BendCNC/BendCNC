@@ -4,54 +4,58 @@ import QtQuick.Controls.Basic
 import QtQuick.Shapes
 import "../.."
 import "../../core/BendCalculator.js" as BendCalculator
-import "../../core/Units.js" as Units
+
+// =============================================================================
+// BENDCONTROL V10 PRECISION - CREATE BEND STUDIO (864 × 638)
+// High-fidelity QML implementation matching the approved Proposal 1 HTML design:
+// - Crisp Segoe UI + Consolas typography (min 11px for press screen clarity)
+// - Clean white cards (#FFFFFF, 1px #CBD5E1 border) with uppercase section headers
+// - True rounded left-edge color accents on Punch / Die / Material selectors
+// - Labels above Backgauge inputs (with Backgauge Profile)
+// - Clearly framed full-text multiline Program Notes box (+ X/R note pills)
+// - Live Blueprint CAD / Vertical Y Diagram + all 6 calculated readouts
+//   (including Retract After Bend) + Manual Ram Override
+// - Zero inline keypad, zero edit icons on fields, zero animations
+// =============================================================================
 
 Item {
     id: root
     objectName: "create-bend-view bend-notes body button-append-new button-cancel button-compensation-direction button-create-new button-delete button-duplicate button-edit button-info button-open-vertical-diagram button-reset button-save combo-die combo-material combo-punch create-bend-press-toggle fields highlighted-text-field highlight-left-rounded icon-small item-selection label-overridden label-warning-orange label-warning-red measurement-text-field-override multi-icon panel-empty panel-warning-container pdm second-title small text-bend-notes text-bend-notes-bottom white-combo-box"
     property var appState: null
-    readonly property bool metric: appState ? appState.metricUnits === true : false
-    function dispLen(val, digits, fb) {
-        var n = Number(val)
-        if (val === undefined || val === null || !isFinite(n)) return fb || "0"
-        return metric ? (n * 25.4).toFixed(2) : n.toFixed(digits)
-    }
-    function dispSpeed(val, fb) {
-        var n = Number(val)
-        if (val === undefined || val === null || !isFinite(n)) return fb || "0"
-        return metric ? (n * 25.4 / 60).toFixed(1) : n.toFixed(0)
-    }
-    function fromLen(v) { return Units.inchesFromInput(v, metric) }
-    function fromSpeed(v) { return Units.ipmFromInput(v, metric) }
-    function lenTxt(val) {
-        var n = Number(val)
-        return (val === undefined || val === null || !isFinite(n)) ? "\u2014" : Units.len(n, metric, 4)
-    }
 
     readonly property real sx: width / 864
     readonly property real sy: height / 638.4
 
-    // BendCNC Vivid Industrial Palette (matching Tools, Run, and BackGauge)
-    readonly property color canvasBg: "#BFC2C5"
-    readonly property color cardBg: "#E0E0E0"
-    readonly property color cardSurface: "#F1F5F9"
-    readonly property color cardHeaderBg: "#2B2C2B"
-    readonly property color cardBorderColor: "#8B95A1"
-    readonly property color cardDividerColor: "#CBD5E1"
+    readonly property string uiFont: "Segoe UI"
+    readonly property string monoFont: "Consolas"
+
+    // Exact Proposal 1 Palette
+    readonly property color canvasBg: "#E5E7EB"
+    readonly property color cardBg: "#FFFFFF"
+    readonly property color cardBorderColor: "#CBD5E1"
     readonly property color inputBg: "#FFFFFF"
-    readonly property color inputBorderColor: "#64748B"
+    readonly property color inputBorderColor: "#CBD5E1"
+    readonly property color primaryInputBg: "#F0F9FF"
+    readonly property color primaryInputBorder: "#38BDF8"
     readonly property color textPrimary: "#0F172A"
     readonly property color textSecondary: "#334155"
-    readonly property color textMuted: "#64748B"
+    readonly property color textMuted: "#475569"
+
+    readonly property color darkPanel: "#181D24"
+    readonly property color darkCard: "#1F242D"
+    readonly property color darkBorder: "#334155"
+    readonly property color blueprintBg: "#161E28"
 
     readonly property color red: "#A82011"
     readonly property color green: "#59A60C"
     readonly property color blue: "#2D83B2"
     readonly property color charcoal: "#1E232A"
+    readonly property color headerDark: "#2B2C2B"
     readonly property color amber: "#D97706"
     readonly property color orange: "#EA580C"
-    readonly property color purple: "#6366F1"
     readonly property color slate: "#475569"
+
+    property string previewMode: "TOOLING" // "TOOLING" | "VERTICAL"
 
     property int selectedBendIndex: 0
     property int selectedPunchIndex: indexById(dataStore.punches, currentBend.punchId)
@@ -69,9 +73,21 @@ Item {
     readonly property var currentBend: editing
         ? draftBend
         : (workingBends.length > 0 ? workingBends[Math.min(selectedBendIndex, workingBends.length - 1)] : ({}))
-    readonly property var currentPunch: selectedPunchIndex >= 0 && selectedPunchIndex < dataStore.punches.length ? dataStore.punches[selectedPunchIndex] : ({})
-    readonly property var currentDie: selectedDieIndex >= 0 && selectedDieIndex < dataStore.dies.length ? dataStore.dies[selectedDieIndex] : ({})
-    readonly property var currentMaterial: selectedMaterialIndex >= 0 && selectedMaterialIndex < dataStore.materials.length ? dataStore.materials[selectedMaterialIndex] : ({})
+    readonly property var currentPunch: {
+        if (selectedPunchIndex >= 0 && selectedPunchIndex < dataStore.punches.length)
+            return dataStore.punches[selectedPunchIndex]
+        return dataStore.punches.length > 0 ? dataStore.punches[0] : ({})
+    }
+    readonly property var currentDie: {
+        if (selectedDieIndex >= 0 && selectedDieIndex < dataStore.dies.length)
+            return dataStore.dies[selectedDieIndex]
+        return dataStore.dies.length > 0 ? dataStore.dies[0] : ({})
+    }
+    readonly property var currentMaterial: {
+        if (selectedMaterialIndex >= 0 && selectedMaterialIndex < dataStore.materials.length)
+            return dataStore.materials[selectedMaterialIndex]
+        return dataStore.materials.length > 0 ? dataStore.materials[0] : ({})
+    }
     readonly property var backGaugeReferenceStopIds: appState
         ? appState.backGaugeActiveCoordinateSystems
         : ["G54", "G55", "G59"]
@@ -95,19 +111,24 @@ Item {
 
     Component.onCompleted: syncWorkingBends()
     onAppStateChanged: if (!editing) syncWorkingBends()
+    onCurrentBendChanged: blueprintCanvas.requestPaint()
+    onPreviewModeChanged: blueprintCanvas.requestPaint()
+    onSelectedPunchIndexChanged: blueprintCanvas.requestPaint()
+    onSelectedDieIndexChanged: blueprintCanvas.requestPaint()
+    onWidthChanged: blueprintCanvas.requestPaint()
+    onHeightChanged: blueprintCanvas.requestPaint()
 
     function cloneValue(val) {
         if (val === undefined || val === null) return ({})
         return JSON.parse(JSON.stringify(val))
     }
     function syncWorkingBends() {
-        // storedProgramBends excludes the session-only measured thickness
-        // override, so saving never persists those runtime values.
         workingBends = cloneValue(appState ? (appState.storedProgramBends !== undefined
             ? appState.storedProgramBends : appState.programBends) || [] : [])
         selectedBendIndex = workingBends.length > 0
             ? Math.max(0, Math.min(selectedBendIndex, workingBends.length - 1)) : -1
         syncSelectedToolIndexes()
+        blueprintCanvas.requestPaint()
     }
     function ensureEditing() {
         if (editing) return
@@ -181,10 +202,21 @@ Item {
             selectedMaterialIndex = index
         }
     }
+    function punchOutline() {
+        if (!appState || typeof appState.cadPunchSilhouette !== "function") return null
+        return appState.cadPunchSilhouette(currentPunch.id || "")
+            || appState.cadPunchSilhouette(currentPunch.name || "")
+    }
+    function dieOutline() {
+        if (!appState || typeof appState.cadDieSilhouette !== "function") return null
+        return appState.cadDieSilhouette(currentDie.id || "", dieOutlineCache)
+            || appState.cadDieSilhouette(currentDie.name || "", dieOutlineCache)
+    }
+    property var dieOutlineCache: ({})
     function stopDatumLabel(id) {
         var name = appState && appState.backGaugeCoordinateDisplayName
             ? appState.backGaugeCoordinateDisplayName(id) : id
-        return name && name !== id ? name + " · " + id : id
+        return name && name !== id ? name + " \u00b7 " + id : id
     }
     function setBendValue(field, value) {
         ensureEditing()
@@ -222,12 +254,15 @@ Item {
         editing = false
         creatingNew = false
         editingName = false
-        draftBend = ({})
         syncWorkingBends()
     }
-    // Persists through the selected program in programs.json. AppState has no
-    // saveBends(); the previous call threw after the local list was updated,
-    // so edits (including MANUAL RAM OVERRIDE) reverted on the next reload.
+    function resetEditing() {
+        if (!editing) return
+        draftBend = cloneValue(editSnapshot)
+        syncSelectedToolIndexes()
+    }
+    // Persists through the selected program in programs.json (AppState has
+    // no saveProgramBends()).
     function saveEditing() {
         if (!canSave || !appState) return false
         var savedBend = appState.bendFromCreateDraft(
@@ -256,11 +291,6 @@ Item {
         syncSelectedToolIndexes()
         return true
     }
-    function resetEditing() {
-        if (!editing) return
-        draftBend = cloneValue(editSnapshot)
-        syncSelectedToolIndexes()
-    }
     function requestDelete() {
         if (creatingNew) { cancelEditing(); return }
         if (!hasBends || selectedBendIndex < 0 || !appState) return
@@ -280,25 +310,16 @@ Item {
                 root.syncWorkingBends()
             }, null)
     }
-    // Ram positions are shown in DRO/machine coordinates (negative, as in the
-    // original BendCNC app), so the opening must be the controller EEPROM
-    // value on hardware. The desktop opening is 0 on the press, which used to
-    // produce positive height-stack values here.
     function ramToTableOpening() {
-        if (!appState)
-            return 8.250
+        if (!appState) return 8.250
         var opening = typeof appState.authoritativeRamToTableOpening === "function"
             ? Number(appState.authoritativeRamToTableOpening()) : NaN
-        if (opening > 0)
-            return opening
+        if (opening > 0) return opening
         return appState.offlineSimulationEnabled ? 8.250 : NaN
     }
-    // Stored program values may still use the legacy height-stack convention
-    // (positive); convert those to machine coordinates for display/calculation.
     function machineRamPosition(value) {
         var v = Number(value)
-        if (!isFinite(v) || (v >= -4.0 && v <= -0.05) || !(v > 0))
-            return v
+        if (!isFinite(v) || (v >= -4.0 && v <= -0.05) || !(v > 0)) return v
         var opening = ramToTableOpening()
         return opening > 0 ? v - opening : NaN
     }
@@ -330,22 +351,21 @@ Item {
     }
     function warningItems() {
         var list = []
-        if (calculation.tonnageError) list.push({ level: "error", text: qsTr("TONNAGE EXCEEDED: Calculated force exceeds machine limit (12.5 T)") })
-        else if (calculation.tonnageWarning) list.push({ level: "warning", text: qsTr("TONNAGE WARNING: Approaching upper tonnage capacity") })
-        // BendCalculator names this flag punchToMaterialClearanceWarning.
-        if (calculation.punchToMaterialClearanceWarning) list.push({ level: "warning", text: qsTr("CLEARANCE WARNING: Punch-to-material clearance exceeds") + " " + Units.len(0.3, metric, 3) })
-        if (calculation.upperLimitExceededError) list.push({ level: "error", text: qsTr("TRAVEL LIMIT: Ram target exceeds upper physical travel") })
-        if (calculation.lowerLimitExceededError) list.push({ level: "error", text: qsTr("TRAVEL LIMIT: Ram target exceeds lower bed limit") })
+        if (calculation.tonnageError) list.push({ level: "error", text: qsTr("TONNAGE EXCEEDED: Exceeds 12.5 T limit") })
+        else if (calculation.tonnageWarning) list.push({ level: "warning", text: qsTr("TONNAGE WARNING: Near capacity") })
+        if (calculation.punchToMaterialClearanceWarning) list.push({ level: "warning", text: qsTr("CLEARANCE WARNING: Exceeds 0.300 in") })
+        if (calculation.upperLimitExceededError) list.push({ level: "error", text: qsTr("TRAVEL LIMIT: Exceeds upper travel") })
+        if (calculation.lowerLimitExceededError) list.push({ level: "error", text: qsTr("TRAVEL LIMIT: Exceeds lower bed limit") })
         return list
     }
     function showVerticalDiagram() {
         if (!appState) return
         appState.showImagePopup("VERTICAL POSITIONS DIAGRAM",
-            "START SAFETY CLEARANCE  " + lenTxt(calculation.startSafetyClearance) + "\n\n"
-            + "BEND CLAMP POSITION  " + lenTxt(calculation.clampPosition) + "\n\n"
-            + "FINAL BEND POSITION  " + lenTxt(calculation.inUseFinalBendPosition) + "\n\n"
-            + "RETRACT AFTER BEND  " + lenTxt(calculation.retractAfterBend) + "\n\n"
-            + "TOTAL BEND STROKE  " + lenTxt(overrideEnabled ? calculation.overriddenTotalBendStroke : calculation.totalBendStroke),
+            "START SAFETY CLEARANCE  " + numberText(calculation.startSafetyClearance, 3, "—") + " in\n\n"
+            + "BEND CLAMP POSITION  " + numberText(calculation.clampPosition, 3, "—") + " in\n\n"
+            + "FINAL BEND POSITION  " + numberText(calculation.inUseFinalBendPosition, 3, "—") + " in\n\n"
+            + "RETRACT AFTER BEND  " + numberText(calculation.retractAfterBend, 3, "—") + " in\n\n"
+            + "TOTAL BEND STROKE  " + numberText(overrideEnabled ? calculation.overriddenTotalBendStroke : calculation.totalBendStroke, 3, "—") + " in",
             "images/info/create_bend/vertical_diagram.png")
     }
     function names(items) {
@@ -368,45 +388,6 @@ Item {
         if (editor) Qt.callLater(function() { editor.openKeyboard() })
     }
 
-    // ---- Touch-first sizing --------------------------------------------------
-    // The design grid is 864x638. Every text size and control height follows the
-    // smaller axis scale so the screen stays legible on the 1366x768 press panel
-    // instead of keeping 8-11 px text inside a view that grew.
-    readonly property real u: Math.max(0.85, Math.min(sx, sy))
-    readonly property int barH: Math.round(48 * u)
-    readonly property int ctlH: Math.round(36 * u)
-    readonly property int rowH: Math.round(38 * u)
-    readonly property int pad: Math.round(10 * u)
-    // Every card title row has this height, so fields line up across cards.
-    readonly property int titleH: Math.round(28 * u)
-    // One look for every input: a white bar on the card surface.
-    readonly property color cardFill: "#E9EDF2"
-    readonly property color fieldBorder: "#AAB4C0"
-    readonly property color fieldOffBg: "#D9DEE5"
-    readonly property color fieldOffBorder: "#C3CAD3"
-    function fs(px) { return Math.max(11, Math.round(px * u)) }
-    function editNotes() {
-        if (!appState) return
-        var t = { text: (currentBend && currentBend.notes) ? currentBend.notes : "" }
-        appState.openOnScreenKeyboard(t, false, qsTr("PROGRAM NOTES"), function(v) {
-            root.setBendValue("notes", v)
-        })
-    }
-    readonly property bool hasErrorWarning: {
-        for (var i = 0; i < activeWarnings.length; i++)
-            if (activeWarnings[i].level === "error") return true
-        return false
-    }
-    // Tells the operator why SAVE is (not) available.
-    readonly property string saveHint: {
-        if (!editing) return ""
-        if (!hasUnsavedChanges) return qsTr("EDITING - NO CHANGES YET")
-        if (!isNameUnique(currentBend.name)) return qsTr("NAME EMPTY OR ALREADY USED")
-        if (!bendIsValid(currentBend)) return qsTr("ANGLE OR THICKNESS OUT OF RANGE")
-        return qsTr("UNSAVED CHANGES")
-    }
-
-    // Base industrial canvas
     Rectangle {
         anchors.fill: parent
         color: root.canvasBg
@@ -414,61 +395,84 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 6
-        spacing: 6
+        anchors.margins: 8
+        spacing: 7
 
-        // 1. BEND SEQUENCE HEADER: position, navigation, selector, rename, delete
+        // =====================================================================
+        // 1. TOP SEQUENCE & MOVE NAVIGATION HEADER (height: 44)
+        // =====================================================================
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.barH
-            radius: 7
-            color: root.cardHeaderBg
+            Layout.preferredHeight: 44
+            radius: 6
+            color: root.headerDark
             border.color: "#3F4246"
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                spacing: 8
+                anchors.leftMargin: 9
+                anchors.rightMargin: 9
+                spacing: 7
 
                 Rectangle {
-                    Layout.preferredWidth: stepText.implicitWidth + Math.round(24 * root.u)
-                    Layout.preferredHeight: root.ctlH
+                    Layout.preferredWidth: 86
+                    Layout.preferredHeight: 30
                     radius: 5
                     color: "#383A3D"
                     border.color: "#475569"
                     border.width: 1
                     Text {
-                        id: stepText
                         anchors.centerIn: parent
+                        renderType: Text.NativeRendering
                         text: qsTr("BEND %1/%2").arg(root.workingBends.length > 0 ? (root.selectedBendIndex + 1) : 0).arg(root.workingBends.length)
                         font.bold: true
-                        font.pixelSize: root.fs(12)
+                        font.pixelSize: 12
+                        font.family: root.monoFont
                         color: "#FFFFFF"
                     }
                 }
 
-                // Prev / next bend (locked while a draft is open)
-                BarButton {
-                    glyph: "left"
-                    fill: "#383A3D"
-                    active: root.selectedBendIndex > 0 && !root.editing
-                    onTriggered: { root.selectedBendIndex--; root.syncSelectedToolIndexes() }
-                }
-                BarButton {
-                    glyph: "right"
-                    fill: "#383A3D"
-                    active: root.selectedBendIndex < (root.workingBends.length - 1) && !root.editing
-                    onTriggered: { root.selectedBendIndex++; root.syncSelectedToolIndexes() }
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 30
+                    radius: 5
+                    color: navPrevMouse.containsMouse ? "#4B5563" : "#383A3D"
+                    border.color: "#475569"
+                    opacity: root.selectedBendIndex > 0 ? 1.0 : 0.4
+                    Text { renderType: Text.NativeRendering; anchors.centerIn: parent; text: "◀"; font.pixelSize: 11; font.bold: true; color: "#FFFFFF" }
+                    MouseArea {
+                        id: navPrevMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: root.selectedBendIndex > 0 && !root.editing
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: { root.selectedBendIndex--; root.syncSelectedToolIndexes() }
+                    }
                 }
 
-                // Sequence dropdown / name input
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 30
+                    radius: 5
+                    color: navNextMouse.containsMouse ? "#4B5563" : "#383A3D"
+                    border.color: "#475569"
+                    opacity: root.selectedBendIndex < (root.workingBends.length - 1) ? 1.0 : 0.4
+                    Text { renderType: Text.NativeRendering; anchors.centerIn: parent; text: "▶"; font.pixelSize: 11; font.bold: true; color: "#FFFFFF" }
+                    MouseArea {
+                        id: navNextMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        enabled: root.selectedBendIndex < (root.workingBends.length - 1) && !root.editing
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: { root.selectedBendIndex++; root.syncSelectedToolIndexes() }
+                    }
+                }
+
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: root.ctlH
+                    Layout.preferredHeight: 30
 
-                    // Dropdown (when not renaming)
                     Rectangle {
                         objectName: "create-bend-selector-field"
                         readonly property bool menuOpen: bendSelectorMenu.visible
@@ -476,52 +480,42 @@ Item {
                         anchors.fill: parent
                         radius: 5
                         color: "#1E232A"
-                        border.color: bendSelectorMenu.visible ? root.blue : "#475569"
+                        border.color: "#475569"
                         border.width: 1
 
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.rightMargin: 10
                             spacing: 8
                             Text {
+                                renderType: Text.NativeRendering
                                 text: root.currentBend.name || qsTr("Untitled Bend Move")
+                                font.family: root.uiFont
                                 font.bold: true
-                                font.pixelSize: root.fs(14)
+                                font.pixelSize: 13
                                 color: "#FFFFFF"
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
-                            Glyph {
-                                kind: bendSelectorMenu.visible ? "up" : "down"
-                                tint: "#94A3B8"
-                                glyphSize: root.fs(14)
-                            }
+                            Text { renderType: Text.NativeRendering; text: "▼"; font.pixelSize: 10; color: "#94A3B8" }
                         }
 
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            // Toggle; see closePolicy below.
                             onClicked: bendSelectorMenu.visible ? bendSelectorMenu.close() : bendSelectorMenu.open()
                         }
 
                         Menu {
                             id: bendSelectorMenu
-                            // CloseOnPressOutside closed the menu and the same tap
-                            // reached the field MouseArea, which reopened it.
                             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-                            // Below the field: at y 0 the menu covered it and a second tap
-                            // selected the first bend instead of closing.
                             y: parent.height + 2
                             width: Math.max(implicitWidth, parent.width)
                             Repeater {
                                 model: root.names(root.workingBends)
                                 MenuItem {
                                     text: modelData
-                                    implicitHeight: root.ctlH
-                                    font.pixelSize: root.fs(12)
-                                    font.bold: index === root.selectedBendIndex
                                     onTriggered: {
                                         root.selectedBendIndex = index
                                         root.syncSelectedToolIndexes()
@@ -531,7 +525,6 @@ Item {
                         }
                     }
 
-                    // Name editor (when renaming)
                     Rectangle {
                         id: bendNameEditor
                         visible: root.editingName
@@ -552,22 +545,17 @@ Item {
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
                             Text {
                                 text: root.currentBend.name || ""
+                                font.family: root.uiFont
                                 font.bold: true
-                                font.pixelSize: root.fs(14)
+                                font.pixelSize: 13
                                 color: root.textPrimary
-                                elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
-                            Text {
-                                text: qsTr("TAP TO EDIT")
-                                font.pixelSize: root.fs(10)
-                                font.bold: true
-                                color: root.blue
-                            }
+                            Text { text: qsTr("TAP TO RENAME"); font.family: root.uiFont; font.pixelSize: 11; font.bold: true; color: root.blue }
                         }
 
                         MouseArea {
@@ -578,454 +566,552 @@ Item {
                     }
                 }
 
-                BarButton {
-                    glyph: root.editingName ? "close" : "edit"
-                    label: root.editingName ? qsTr("DONE") : qsTr("RENAME")
-                    fill: root.editingName ? root.slate : root.blue
-                    onTriggered: {
-                        if (root.editingName) root.editingName = false
-                        else root.beginEdit(true)
+                Rectangle {
+                    Layout.preferredWidth: 82
+                    Layout.preferredHeight: 30
+                    radius: 5
+                    color: root.editingName ? root.slate : root.blue
+                    Text {
+                        anchors.centerIn: parent
+                        renderType: Text.NativeRendering
+                        text: root.editingName ? qsTr("DONE") : qsTr("RENAME")
+                        font.family: root.uiFont
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: "#FFFFFF"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (root.editingName) root.editingName = false
+                            else root.beginEdit(true)
+                        }
                     }
                 }
 
-                // Always reachable; requestDelete() asks for confirmation.
-                BarButton {
-                    glyph: "trash"
-                    label: qsTr("DELETE")
-                    fill: root.red
-                    active: root.hasBends
-                    onTriggered: root.requestDelete()
+                Rectangle {
+                    Layout.preferredWidth: 76
+                    Layout.preferredHeight: 30
+                    radius: 5
+                    color: root.red
+                    opacity: root.hasBends ? 1.0 : 0.45
+                    Text {
+                        anchors.centerIn: parent
+                        renderType: Text.NativeRendering
+                        text: qsTr("DELETE")
+                        font.family: root.uiFont
+                        font.pixelSize: 12
+                        font.weight: Font.DemiBold
+                        color: "#FFFFFF"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: root.hasBends
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.requestDelete()
+                    }
                 }
             }
         }
 
-        // 2. BODY: what the operator enters sits on light cards (left); what the
-        //    machine will do with it sits on one dark result rail (right).
+        // =====================================================================
+        // 2. MAIN 2-COLUMN STUDIO BODY (520px Left + 320px Right)
+        // =====================================================================
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 8
 
-            // =================================================================
-            // INPUTS
-            // =================================================================
+            // -----------------------------------------------------------------
+            // LEFT COLUMN (520 px)
+            // -----------------------------------------------------------------
             ColumnLayout {
-                Layout.fillWidth: true
+                Layout.preferredWidth: Math.round(520 * root.sx)
+                Layout.minimumWidth: Math.round(520 * root.sx)
+                Layout.maximumWidth: Math.round(520 * root.sx)
+                Layout.fillWidth: false
                 Layout.fillHeight: true
-                spacing: 8
+                spacing: 7
 
-                // ---- Row A: tooling + bend angle -----------------------------
-                RowLayout {
+                // CARD A: TOOLING & MATERIAL
+                Rectangle {
                     Layout.fillWidth: true
-                    Layout.fillHeight: false
-                    Layout.preferredHeight: Math.round(184 * root.u)
-                    spacing: 8
+                    Layout.preferredHeight: 132
+                    radius: 7
+                    color: root.cardBg
+                    border.color: root.cardBorderColor
+                    border.width: 1
 
-                    Card {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 6
 
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: root.pad
-                            anchors.topMargin: Math.round(6 * root.u)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                renderType: Text.NativeRendering
+                                text: qsTr("TOOLING & MATERIAL")
+                                font.family: root.uiFont
+                                font.weight: Font.DemiBold
+                                font.pixelSize: 11
+                                font.letterSpacing: 0.6
+                                color: "#475569"
+                            }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                renderType: Text.NativeRendering
+                                text: qsTr("Tap any selector to change")
+                                font.family: root.uiFont
+                                font.pixelSize: 11
+                                color: "#64748B"
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
                             spacing: 6
 
-                            SectionTitle { title: qsTr("TOOLING") }
-
-                            ToolSelectorBar {
+                            ToolSelectorTile {
                                 objectName: "create-bend-tool-selector-punch"
-                                category: "PUNCH"
-                                toolName: root.currentPunch.name || "Default Punch"
-                                subSpec: "H " + root.lenTxt(root.currentPunch.heightInch || 4.603) + " · " + (root.currentPunch.punchProfileType || "STANDARD")
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 50
+                                category: "▼ PUNCH"
+                                toolName: root.currentPunch.name || "Standard Punch"
+                                specText: "H " + numberText(root.currentPunch.heightInch, 3, "4.603") + "\""
                                 accent: root.red
                                 items: root.punchItems
-                                currentIndex: root.selectedPunchIndex
+                                currentIndex: root.selectedPunchIndex >= 0 ? root.selectedPunchIndex : 0
                                 onSelected: function(idx) { root.selectTool("Punch", idx) }
                             }
 
-                            ToolSelectorBar {
+                            ToolSelectorTile {
                                 objectName: "create-bend-tool-selector-die"
-                                category: "DIE"
-                                toolName: root.currentDie.name || "Default Die"
-                                subSpec: "V " + root.lenTxt(root.currentDie.vdieOpeningInch || 0.472) + " · H " + root.lenTxt(root.currentDie.heightInch || 1.870)
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 50
+                                category: "▲ DIE"
+                                toolName: root.currentDie.name || "Standard Die"
+                                specText: "V " + numberText(root.currentDie.vdieOpeningInch, 3, "0.472") + "\" · H " + numberText(root.currentDie.heightInch, 3, "1.870") + "\""
                                 accent: root.blue
                                 items: root.dieItems
-                                currentIndex: root.selectedDieIndex
+                                currentIndex: root.selectedDieIndex >= 0 ? root.selectedDieIndex : 0
                                 onSelected: function(idx) { root.selectTool("Die", idx) }
                             }
+                        }
 
-                            ToolSelectorBar {
-                                objectName: "create-bend-tool-selector-material"
-                                category: "MATERIAL"
-                                toolName: root.currentMaterial.name || "Default Material"
-                                subSpec: "Tensile " + (root.currentMaterial.materialTensileStrengthPsi ? Math.round(root.currentMaterial.materialTensileStrengthPsi / 1000) + "k PSI" : "60k PSI") + " · T " + root.lenTxt(root.currentBend.materialThickness || 0.060)
-                                accent: root.green
-                                items: root.materialItems
-                                currentIndex: root.selectedMaterialIndex
-                                onSelected: function(idx) { root.selectTool("Material", idx) }
-                            }
+                        ToolSelectorRow {
+                            objectName: "create-bend-tool-selector-material"
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 38
+                            category: "■ MATERIAL"
+                            toolName: root.currentMaterial.name || "Cold Rolled Steel"
+                            specText: (root.currentMaterial.materialTensileStrengthPsi ? Math.round(root.currentMaterial.materialTensileStrengthPsi / 1000) + "k PSI" : "60k PSI")
+                            accent: root.green
+                            items: root.materialItems
+                            currentIndex: root.selectedMaterialIndex >= 0 ? root.selectedMaterialIndex : 0
+                            onSelected: function(idx) { root.selectTool("Material", idx) }
                         }
                     }
+                }
 
-                    Card {
-                        Layout.preferredWidth: Math.round(272 * root.sx)
-                        Layout.fillHeight: true
+                // CARD B: BEND TARGET & WORKPIECE
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 144
+                    radius: 7
+                    color: root.cardBg
+                    border.color: root.cardBorderColor
+                    border.width: 1
 
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: root.pad
-                            anchors.topMargin: Math.round(6 * root.u)
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 7
+
+                        Text {
+                            renderType: Text.NativeRendering
+                            text: qsTr("BEND TARGET & WORKPIECE")
+                            font.family: root.uiFont
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 11
+                            font.letterSpacing: 0.6
+                            color: "#475569"
+                        }
+
+                        // Row 1: Angle Hero + Steppers + Over/Under + Compensation
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 44
                             spacing: 6
 
-                            SectionTitle {
-                                title: qsTr("BEND ANGLE")
-
-                                Rectangle {
-                                    radius: 3
-                                    color: root.overrideEnabled ? "#FEF2F2" : "#EFF6FF"
-                                    border.color: root.overrideEnabled ? "#FECACA" : "#BFDBFE"
-                                    Layout.preferredWidth: angleTag.implicitWidth + 12
-                                    Layout.preferredHeight: angleTag.implicitHeight + 4
-                                    Text {
-                                        id: angleTag
-                                        anchors.centerIn: parent
-                                        text: root.overrideEnabled ? qsTr("LOCKED BY RAM OVERRIDE") : qsTr("TARGET")
-                                        font.bold: true
-                                        font.pixelSize: root.fs(8.5)
-                                        color: root.overrideEnabled ? root.red : root.blue
-                                    }
+                            Rectangle {
+                                Layout.preferredWidth: 46
+                                Layout.fillHeight: true
+                                radius: 5
+                                color: decAngleArea.containsMouse ? "#E2E8F0" : "#F1F5F9"
+                                border.color: "#CBD5E1"
+                                border.width: 1
+                                opacity: root.overrideEnabled ? 0.45 : 1.0
+                                Text { renderType: Text.NativeRendering; anchors.centerIn: parent; text: "−0.5°"; font.family: root.uiFont; font.weight: Font.DemiBold; font.pixelSize: 12; color: root.textPrimary }
+                                MouseArea {
+                                    id: decAngleArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: !root.overrideEnabled
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: root.setNumericValue("desiredBendAngle", Number(root.currentBend.desiredBendAngle || 90) - 0.5, 15, 170)
                                 }
                             }
 
-                            // Large angle readout with half-degree steps
-                            RowLayout {
+                            Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                spacing: 6
-                                opacity: root.overrideEnabled ? 0.45 : 1.0
+                                radius: 6
+                                color: root.charcoal
+                                border.color: root.overrideEnabled ? "#64748B" : "#38BDF8"
+                                border.width: 2
+                                opacity: root.overrideEnabled ? 0.5 : 1.0
 
-                                Rectangle {
-                                    Layout.preferredWidth: Math.round(52 * root.u)
-                                    Layout.fillHeight: true
-                                    radius: 6
-                                    color: angleDownMouse.pressed ? "#CBD5E1" : "#FFFFFF"
-                                    border.color: root.fieldBorder
-                                    Text { anchors.centerIn: parent; text: "-0.5°"; font.bold: true; font.pixelSize: root.fs(13); color: root.textSecondary }
-                                    MouseArea {
-                                        id: angleDownMouse
-                                        anchors.fill: parent
-                                        enabled: !root.overrideEnabled
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.setNumericValue("desiredBendAngle", Number(root.currentBend.desiredBendAngle || 90) - 0.5, 15, 170)
-                                    }
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    anchors.centerIn: parent
+                                    text: numberText(root.currentBend.desiredBendAngle, 1, "90.0") + "°"
+                                    font.bold: true
+                                    font.pixelSize: 24
+                                    font.family: root.monoFont
+                                    color: "#FFFFFF"
                                 }
 
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    radius: 8
-                                    color: root.charcoal
-                                    border.color: root.blue
-                                    border.width: 2
-
-                                    Text {
-                                        anchors.fill: parent
-                                        anchors.margins: Math.round(6 * root.u)
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                        text: numberText(root.currentBend.desiredBendAngle, 1, "90.0") + "°"
-                                        font.bold: true
-                                        font.pixelSize: root.fs(44)
-                                        fontSizeMode: Text.Fit
-                                        minimumPixelSize: 14
-                                        font.family: "Monospace"
-                                        color: "#FFFFFF"
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        enabled: !root.overrideEnabled
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            if (!root.appState) return
-                                            var t = { text: numberText(root.currentBend.desiredBendAngle, 1, "90.0") }
-                                            root.appState.openOnScreenKeyboard(t, true, qsTr("DESIRED BEND ANGLE (15° - 170°)"), function(v) {
-                                                root.setNumericValue("desiredBendAngle", v, 15, 170)
-                                            })
-                                        }
-                                    }
-                                }
-
-                                Rectangle {
-                                    Layout.preferredWidth: Math.round(52 * root.u)
-                                    Layout.fillHeight: true
-                                    radius: 6
-                                    color: angleUpMouse.pressed ? "#CBD5E1" : "#FFFFFF"
-                                    border.color: root.fieldBorder
-                                    Text { anchors.centerIn: parent; text: "+0.5°"; font.bold: true; font.pixelSize: root.fs(13); color: root.textSecondary }
-                                    MouseArea {
-                                        id: angleUpMouse
-                                        anchors.fill: parent
-                                        enabled: !root.overrideEnabled
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.setNumericValue("desiredBendAngle", Number(root.currentBend.desiredBendAngle || 90) + 0.5, 15, 170)
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !root.overrideEnabled
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: {
+                                        if (!root.appState) return
+                                        var t = { text: numberText(root.currentBend.desiredBendAngle, 1, "90.0") }
+                                        root.appState.openOnScreenKeyboard(t, true, qsTr("DESIRED BEND ANGLE (15° - 170°)"), function(v) {
+                                            root.setNumericValue("desiredBendAngle", v, 15, 170)
+                                        })
                                     }
                                 }
                             }
 
-                            // Angle compensation: direction + degrees
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: false
-                                Layout.preferredHeight: root.ctlH
-                                spacing: 6
+                            Rectangle {
+                                Layout.preferredWidth: 46
+                                Layout.fillHeight: true
+                                radius: 5
+                                color: incAngleArea.containsMouse ? "#E2E8F0" : "#F1F5F9"
+                                border.color: "#CBD5E1"
+                                border.width: 1
                                 opacity: root.overrideEnabled ? 0.45 : 1.0
-
-                                Rectangle {
-                                    Layout.preferredWidth: Math.round(82 * root.u)
-                                    Layout.fillHeight: true
-                                    radius: 6
-                                    color: root.currentBend.angleCompensationReversed ? root.blue : root.amber
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: root.currentBend.angleCompensationReversed ? "UNDER" : "OVER"
-                                        font.bold: true
-                                        font.pixelSize: root.fs(12)
-                                        color: "#FFFFFF"
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        enabled: !root.overrideEnabled
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.setBendValue("angleCompensationReversed", !root.currentBend.angleCompensationReversed)
-                                    }
-                                }
-
-                                CompactParamRow {
-                                    // The row above is already dimmed by the override.
+                                Text { renderType: Text.NativeRendering; anchors.centerIn: parent; text: "+0.5°"; font.family: root.uiFont; font.weight: Font.DemiBold; font.pixelSize: 12; color: root.textPrimary }
+                                MouseArea {
+                                    id: incAngleArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
                                     enabled: !root.overrideEnabled
-                                    paramLabel: qsTr("Compensation")
-                                    paramValue: numberText(root.currentBend.angleCompensation, 1, "0.0") + "°"
-                                    onEditTriggered: {
-                                        if (!root.appState) return
-                                        var t = { text: numberText(root.currentBend.angleCompensation, 1, "0.0") }
-                                        root.appState.openOnScreenKeyboard(t, true, qsTr("ANGLE COMPENSATION (0° - 90°)"), function(v) {
-                                            root.setNumericValue("angleCompensation", v, 0, 90)
-                                        })
-                                    }
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: root.setNumericValue("desiredBendAngle", Number(root.currentBend.desiredBendAngle || 90) + 0.5, 15, 170)
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 60
+                                Layout.fillHeight: true
+                                radius: 5
+                                color: root.currentBend.angleCompensationReversed ? root.blue : root.amber
+                                opacity: root.overrideEnabled ? 0.45 : 1.0
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    anchors.centerIn: parent
+                                    text: root.currentBend.angleCompensationReversed ? qsTr("UNDER") : qsTr("OVER")
+                                    font.family: root.uiFont
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 11
+                                    color: "#FFFFFF"
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !root.overrideEnabled
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: root.setBendValue("angleCompensationReversed", !root.currentBend.angleCompensationReversed)
+                                }
+                            }
+
+                            InputTile {
+                                Layout.preferredWidth: 100
+                                Layout.fillHeight: true
+                                label: qsTr("COMP")
+                                value: numberText(root.currentBend.angleCompensation, 1, "0.0") + "°"
+                                unit: ""
+                                editable: !root.overrideEnabled
+                                onTriggered: {
+                                    if (!root.appState) return
+                                    var t = { text: numberText(root.currentBend.angleCompensation, 1, "0.0") }
+                                    root.appState.openOnScreenKeyboard(t, true, qsTr("ANGLE COMPENSATION (0° - 90°)"), function(v) {
+                                        root.setNumericValue("angleCompensation", v, 0, 90)
+                                    })
+                                }
+                            }
+                        }
+
+                        // Row 2: 4 Crisp Workpiece & Clearance Inputs
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 54
+                            spacing: 6
+
+                            InputTile {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                label: qsTr("THICKNESS")
+                                value: numberText(root.currentBend.materialThickness, 4, "0.0600")
+                                unit: "in"
+                                primary: true
+                                editable: !root.overrideEnabled
+                                onTriggered: {
+                                    if (!root.appState) return
+                                    var t = { text: numberText(root.currentBend.materialThickness, 4, "0.0600") }
+                                    root.appState.openOnScreenKeyboard(t, true, qsTr("MATERIAL THICKNESS (0.01 - 2.5 IN)"), function(v) {
+                                        root.setNumericValue("materialThickness", v, 0.01, 2.5)
+                                    })
+                                }
+                            }
+
+                            InputTile {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                label: qsTr("BEND LENGTH")
+                                value: numberText(root.currentBend.bendWidth, 3, "12.000")
+                                unit: "in"
+                                primary: true
+                                editable: true
+                                onTriggered: {
+                                    if (!root.appState) return
+                                    var t = { text: numberText(root.currentBend.bendWidth, 3, "12.000") }
+                                    root.appState.openOnScreenKeyboard(t, true, qsTr("BEND LENGTH (0.1 - 33.3 IN)"), function(v) {
+                                        root.setNumericValue("bendWidth", v, 0.1, 33.3)
+                                    })
+                                }
+                            }
+
+                            InputTile {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                label: qsTr("PUNCH GAP")
+                                value: numberText(root.currentBend.punchToMaterialClearance, 4, "0.0500")
+                                unit: "in"
+                                editable: true
+                                onTriggered: {
+                                    if (!root.appState) return
+                                    var t = { text: numberText(root.currentBend.punchToMaterialClearance, 4, "0.0500") }
+                                    root.appState.openOnScreenKeyboard(t, true, qsTr("PUNCH TO MATERIAL CLEARANCE"), function(v) {
+                                        root.setNumericValue("punchToMaterialClearance", v, 0.01, 5.0)
+                                    })
+                                }
+                            }
+
+                            InputTile {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                label: qsTr("ADD. RETRACT")
+                                value: numberText(root.currentBend.additionalRetractAfterBend, 4, "0.0000")
+                                unit: "in"
+                                editable: true
+                                onTriggered: {
+                                    if (!root.appState) return
+                                    var t = { text: numberText(root.currentBend.additionalRetractAfterBend, 4, "0.0000") }
+                                    root.appState.openOnScreenKeyboard(t, true, qsTr("ADDITIONAL RETRACT (0 - 3.75 IN)"), function(v) {
+                                        root.setNumericValue("additionalRetractAfterBend", v, 0, 3.75)
+                                    })
                                 }
                             }
                         }
                     }
                 }
 
-                // ---- Row B: workpiece + back gauge (rows share the free height) --
-                RowLayout {
+                // CARD C: BACKGAUGE (Labels cleanly ABOVE input boxes like HTML!)
+                Rectangle {
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 8
+                    Layout.preferredHeight: 108
+                    radius: 7
+                    color: root.cardBg
+                    border.color: root.cardBorderColor
+                    border.width: 1
 
-                    Card {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 6
 
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: root.pad
-                            anchors.topMargin: Math.round(6 * root.u)
-                            spacing: 6
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 22
+                            spacing: 8
 
-                            SectionTitle { title: qsTr("WORKPIECE & CLEARANCES") }
-
-                            CompactParamRow {
-                                paramLabel: qsTr("Material Thickness")
-                                paramValue: dispLen(root.currentBend.materialThickness, 4, "0.0600")
-                                paramUnit: root.metric ? "mm" : "in"
-                                editable: !root.overrideEnabled
-                                onEditTriggered: {
-                                    if (!root.appState) return
-                                    var t = { text: dispLen(root.currentBend.materialThickness, 4, "0.0600") }
-                                    root.appState.openOnScreenKeyboard(t, true, qsTr("MATERIAL THICKNESS") + (root.metric ? " (0.25 - 63.5 MM)" : " (0.01 - 2.5 IN)"), function(v) {
-                                        root.setNumericValue("materialThickness", root.fromLen(v), 0.01, 2.5)
-                                    })
+                            Text {
+                                renderType: Text.NativeRendering
+                                text: qsTr("BACKGAUGE")
+                                font.family: root.uiFont
+                                font.weight: Font.DemiBold
+                                font.pixelSize: 11
+                                font.letterSpacing: 0.6
+                                color: "#475569"
+                            }
+                            Rectangle {
+                                Layout.preferredHeight: 20
+                                Layout.preferredWidth: bgStatusTxt.implicitWidth + 12
+                                radius: 4
+                                color: root.backGaugeEnabled ? "#DCFCE7" : "#F1F5F9"
+                                Text {
+                                    id: bgStatusTxt
+                                    renderType: Text.NativeRendering
+                                    anchors.centerIn: parent
+                                    text: root.backGaugeEnabled ? qsTr("MOVES TO STOP") : qsTr("DISABLED")
+                                    font.family: root.uiFont
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 10
+                                    color: root.backGaugeEnabled ? "#166534" : "#64748B"
                                 }
                             }
+                            Item { Layout.fillWidth: true }
 
-                            CompactParamRow {
-                                paramLabel: qsTr("Bend Length")
-                                paramValue: dispLen(root.currentBend.bendWidth, 4, "12.0000")
-                                paramUnit: root.metric ? "mm" : "in"
-                                editable: true
-                                onEditTriggered: {
-                                    if (!root.appState) return
-                                    var t = { text: dispLen(root.currentBend.bendWidth, 4, "12.0000") }
-                                    root.appState.openOnScreenKeyboard(t, true, qsTr("BEND WIDTH") + (root.metric ? " (2.5 - 845.8 MM)" : " (0.1 - 33.3 IN)"), function(v) {
-                                        root.setNumericValue("bendWidth", root.fromLen(v), 0.1, 33.3)
-                                    })
+                            Rectangle {
+                                width: 44; height: 22; radius: 11
+                                color: root.backGaugeEnabled ? root.green : "#94A3B8"
+                                Rectangle {
+                                    width: 16; height: 16; radius: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: root.backGaugeEnabled ? (parent.width - 19) : 3
+                                    color: "#FFFFFF"
                                 }
-                            }
-
-                            CompactParamRow {
-                                paramLabel: qsTr("Punch-to-Material Gap")
-                                paramValue: dispLen(root.currentBend.punchToMaterialClearance, 4, "0.0500")
-                                paramUnit: root.metric ? "mm" : "in"
-                                editable: true
-                                onEditTriggered: {
-                                    if (!root.appState) return
-                                    var t = { text: dispLen(root.currentBend.punchToMaterialClearance, 4, "0.0500") }
-                                    root.appState.openOnScreenKeyboard(t, true, qsTr("PUNCH TO MATERIAL CLEARANCE"), function(v) {
-                                        root.setNumericValue("punchToMaterialClearance", root.fromLen(v), 0.01, 5.0)
-                                    })
-                                }
-                            }
-
-                            CompactParamRow {
-                                paramLabel: qsTr("Additional Retract")
-                                paramValue: dispLen(root.currentBend.additionalRetractAfterBend, 4, "0.0000")
-                                paramUnit: root.metric ? "mm" : "in"
-                                editable: true
-                                onEditTriggered: {
-                                    if (!root.appState) return
-                                    var t = { text: dispLen(root.currentBend.additionalRetractAfterBend, 4, "0.0000") }
-                                    root.appState.openOnScreenKeyboard(t, true, qsTr("ADDITIONAL RETRACT") + (root.metric ? " (0 - 95.25 MM)" : " (0 - 3.75 IN)"), function(v) {
-                                        root.setNumericValue("additionalRetractAfterBend", root.fromLen(v), 0, 3.75)
-                                    })
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.setBendValue("backGaugeRefEdgeStopEnabled", !root.backGaugeEnabled)
                                 }
                             }
                         }
-                    }
 
-                    Card {
-                        Layout.preferredWidth: Math.round(272 * root.sx)
-                        Layout.fillHeight: true
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: root.pad
-                            anchors.topMargin: Math.round(6 * root.u)
+                        // Labels Above Crisp Input Boxes (Exact HTML structure!)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
                             spacing: 6
+                            enabled: root.backGaugeEnabled
+                            opacity: root.backGaugeEnabled ? 1.0 : 0.72
 
-                            SectionTitle {
-                                title: qsTr("BACK GAUGE")
-
-                                Text {
-                                    text: root.backGaugeEnabled ? qsTr("Moves to this stop") : qsTr("Off for this bend")
-                                    font.pixelSize: root.fs(10)
-                                    color: root.textMuted
-                                }
-                                ToggleSwitch {
-                                    checked: root.backGaugeEnabled
-                                    onColor: root.green
-                                    onToggled: root.setBendValue("backGaugeRefEdgeStopEnabled", !root.backGaugeEnabled)
-                                }
-                            }
-
-                            // Coordinate stop dropdown; the whole bar is the field.
-                            Rectangle {
-                                objectName: "create-bend-stop-datum-field"
-                                readonly property bool menuOpen: gMenu.visible
-                                Layout.fillWidth: true
+                            // Backgauge Profile
+                            ColumnLayout {
+                                Layout.preferredWidth: 152
                                 Layout.fillHeight: true
-                                Layout.minimumHeight: Math.round(30 * root.u)
-                                Layout.preferredHeight: root.rowH
-                                Layout.maximumHeight: Math.round(50 * root.u)
-                                enabled: root.backGaugeEnabled
-                                radius: 6
-                                color: !root.backGaugeEnabled ? root.fieldOffBg : (stopDatumMouse.pressed ? "#DBEAFE" : "#FFFFFF")
-                                border.color: !root.backGaugeEnabled ? root.fieldOffBorder : (gMenu.visible ? root.green : root.fieldBorder)
-                                border.width: gMenu.visible ? 2 : 1
+                                spacing: 3
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    text: qsTr("BACKGAUGE PROFILE")
+                                    font.family: root.uiFont
+                                    font.bold: true
+                                    font.pixelSize: 11
+                                    color: root.textSecondary
+                                }
+                                Rectangle {
+                                    objectName: "create-bend-stop-datum-field"
+                                    readonly property bool menuOpen: bgProfileMenu.visible
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 36
+                                    radius: 5
+                                    color: "#FFFFFF"
+                                    border.color: root.inputBorderColor
+                                    border.width: 1
 
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    spacing: 6
-                                    Text {
-                                        text: qsTr("Stop Datum")
-                                        font.bold: true; font.pixelSize: root.fs(11.5)
-                                        color: root.backGaugeEnabled ? root.textSecondary : root.textMuted
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 9
+                                        anchors.rightMargin: 8
+                                        Text {
+                                            renderType: Text.NativeRendering
+                                            text: root.stopDatumLabel(root.currentBend.backGaugeRefEdgeStop || "G54")
+                                            font.bold: true
+                                            font.pixelSize: 13
+                                            font.family: root.monoFont
+                                            color: root.textPrimary
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
+                                        }
+                                        Text { renderType: Text.NativeRendering; text: "▼"; font.pixelSize: 10; color: "#64748B" }
                                     }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        horizontalAlignment: Text.AlignRight
-                                        elide: Text.ElideRight
-                                        text: root.stopDatumLabel(root.currentBend.backGaugeRefEdgeStop || "G54")
-                                        font.bold: true; font.pixelSize: root.fs(12.5)
-                                        color: root.backGaugeEnabled ? root.textPrimary : root.textMuted
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: bgProfileMenu.visible ? bgProfileMenu.close() : bgProfileMenu.open()
                                     }
-                                    Glyph { kind: gMenu.visible ? "up" : "down"; tint: root.textMuted; glyphSize: root.fs(12) }
-                                }
-                                MouseArea {
-                                    id: stopDatumMouse
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: gMenu.visible ? gMenu.close() : gMenu.open()
-                                }
-                                Menu {
-                                    id: gMenu
-                                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-                                    y: parent.height + 2
-                                    width: Math.max(implicitWidth, parent.width)
-                                    Repeater {
-                                        model: root.backGaugeReferenceStopIds
-                                        MenuItem {
-                                            text: root.stopDatumLabel(modelData)
-                                            implicitHeight: root.ctlH
-                                            font.pixelSize: root.fs(12)
-                                            onTriggered: {
-                                                root.setBendValue("backGaugeRefEdgeStop", modelData)
-                                                // Face references need the finger lowered (R -0.25 in default).
-                                                if (root.appState && root.appState.backGaugeReferencePoint)
-                                                    root.setNumericValue("backGaugeRPosition",
-                                                        String(root.appState.backGaugeReferencePoint(modelData).r))
+
+                                    Menu {
+                                        id: bgProfileMenu
+                                        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+                                        y: parent.height + 2
+                                        width: Math.max(implicitWidth, parent.width)
+                                        Repeater {
+                                            model: root.backGaugeReferenceStopIds
+                                            MenuItem {
+                                                text: root.stopDatumLabel(modelData)
+                                                onTriggered: root.setBendValue("backGaugeRefEdgeStop", modelData)
                                             }
                                         }
                                     }
                                 }
                             }
 
-                            CompactParamRow {
-                                enabled: root.backGaugeEnabled
-                                paramLabel: qsTr("X Axis Stop")
-                                paramValue: dispLen(root.currentBend.backGaugeXPosition, 4, "0.0000")
-                                paramUnit: root.metric ? "mm" : "in"
+                            // X Axis Stop
+                            LabeledInputBox {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                label: qsTr("X AXIS STOP")
+                                value: numberText(root.currentBend.backGaugeXPosition, 4, "0.0000")
+                                unit: "in"
+                                primary: true
                                 editable: root.backGaugeEnabled
-                                onEditTriggered: {
+                                onTriggered: {
                                     if (!root.appState) return
-                                    var t = { text: dispLen(root.currentBend.backGaugeXPosition, 4, "0.0000") }
+                                    var t = { text: numberText(root.currentBend.backGaugeXPosition, 4, "0.0000") }
                                     root.appState.openOnScreenKeyboard(t, true, qsTr("BACK GAUGE X POSITION"), function(v) {
-                                        root.setNumericValue("backGaugeXPosition", root.fromLen(v))
+                                        root.setNumericValue("backGaugeXPosition", v)
                                     })
                                 }
                             }
 
-                            CompactParamRow {
-                                enabled: root.backGaugeEnabled
-                                paramLabel: qsTr("R Axis Elevation")
-                                paramValue: dispLen(root.currentBend.backGaugeRPosition, 4, "0.0000")
-                                paramUnit: root.metric ? "mm" : "in"
+                            // R Elevation
+                            LabeledInputBox {
+                                Layout.preferredWidth: 98
+                                Layout.fillHeight: true
+                                label: qsTr("R ELEV.")
+                                value: numberText(root.currentBend.backGaugeRPosition, 3, "0.000")
+                                unit: "in"
                                 editable: root.backGaugeEnabled
-                                onEditTriggered: {
+                                onTriggered: {
                                     if (!root.appState) return
-                                    var t = { text: dispLen(root.currentBend.backGaugeRPosition, 4, "0.0000") }
+                                    var t = { text: numberText(root.currentBend.backGaugeRPosition, 3, "0.000") }
                                     root.appState.openOnScreenKeyboard(t, true, qsTr("BACK GAUGE R ELEVATION"), function(v) {
-                                        root.setNumericValue("backGaugeRPosition", root.fromLen(v))
+                                        root.setNumericValue("backGaugeRPosition", v)
                                     })
                                 }
                             }
 
-                            CompactParamRow {
-                                enabled: root.backGaugeEnabled
-                                paramLabel: qsTr("Jog Speed")
-                                paramValue: dispSpeed(root.currentBend.backGaugeJogSpeed, "100")
-                                paramUnit: root.metric ? "mm/s" : "IPM"
+                            // Speed
+                            LabeledInputBox {
+                                Layout.preferredWidth: 88
+                                Layout.fillHeight: true
+                                label: qsTr("SPEED")
+                                value: numberText(root.currentBend.backGaugeJogSpeed, 0, "100")
+                                unit: "IPM"
                                 editable: root.backGaugeEnabled
-                                onEditTriggered: {
+                                onTriggered: {
                                     if (!root.appState) return
-                                    var t = { text: dispSpeed(root.currentBend.backGaugeJogSpeed, "100") }
-                                    root.appState.openOnScreenKeyboard(t, true, qsTr("BACK GAUGE JOG SPEED") + (root.metric ? " (0.4 - 211.7 MM/S)" : " (1 - 500 IPM)"), function(v) {
-                                        root.setNumericValue("backGaugeJogSpeed", root.fromSpeed(v), 1, 500)
+                                    var t = { text: numberText(root.currentBend.backGaugeJogSpeed, 0, "100") }
+                                    root.appState.openOnScreenKeyboard(t, true, qsTr("BACK GAUGE JOG SPEED (1 - 500 IPM)"), function(v) {
+                                        root.setNumericValue("backGaugeJogSpeed", v, 1, 500)
                                     })
                                 }
                             }
@@ -1033,410 +1119,609 @@ Item {
                     }
                 }
 
-                // ---- Row C: program notes (the bend's `notes` field) ------------
-                // While the calculator reports alerts they take this strip over;
-                // the notes come back as soon as the alerts clear.
-                Card {
-                    id: notesCard
-                    readonly property bool alerting: root.activeWarnings.length > 0
-                    readonly property int inset: Math.round(8 * root.u)
-                    readonly property color alertInk: root.hasErrorWarning ? root.red : "#8A4B00"
+                // CARD D: PROGRAM NOTES (Single clean note box — no X/R note split)
+                Rectangle {
                     Layout.fillWidth: true
-                    Layout.fillHeight: false
-                    // Grows only when the alert text needs more lines than fit.
-                    Layout.preferredHeight: Math.max(Math.round(88 * root.u),
-                                                     alerting ? alertList.implicitHeight + 2 * inset : 0)
-                    color: !alerting ? root.cardFill : (root.hasErrorWarning ? "#FBE3E0" : "#FCEFCF")
-                    border.color: !alerting ? "#98A2AE" : (root.hasErrorWarning ? root.red : root.amber)
-                    border.width: alerting ? 2 : 1
+                    Layout.fillHeight: true
+                    radius: 7
+                    color: root.cardBg
+                    border.color: root.cardBorderColor
+                    border.width: 1
 
-                    RowLayout {
+                    ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: notesCard.inset
-                        spacing: 10
+                        anchors.margins: 10
+                        spacing: 6
 
-                        ColumnLayout {
-                            Layout.fillWidth: false
-                            Layout.preferredWidth: Math.round(126 * root.u)
-                            Layout.fillHeight: true
-                            spacing: 2
-
-                            SectionTitle {
-                                title: !notesCard.alerting ? qsTr("PROGRAM NOTES")
-                                     : (root.activeWarnings.length === 1 ? qsTr("1 ALERT") : qsTr("%1 ALERTS").arg(root.activeWarnings.length))
-                                ink: notesCard.alerting ? notesCard.alertInk : "#3B4756"
-                            }
-
-                            Row {
-                                visible: !notesCard.alerting
-                                spacing: 5
-                                Glyph { kind: "edit"; tint: root.textMuted; glyphSize: root.fs(11) }
-                                Text { text: qsTr("Tap the text to edit"); font.pixelSize: root.fs(9.5); color: root.textMuted }
-                            }
-
-                            // Notes stay editable while the alerts cover them.
-                            Rectangle {
-                                visible: notesCard.alerting
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Math.round(30 * root.u)
-                                radius: 6
-                                color: editNotesMouse.pressed ? "#DBEAFE" : "#FFFFFF"
-                                border.color: root.fieldBorder
-                                border.width: 1
-                                Row {
-                                    anchors.centerIn: parent
-                                    spacing: 6
-                                    Glyph { kind: "edit"; tint: root.textSecondary; glyphSize: root.fs(12); anchors.verticalCenter: parent.verticalCenter }
-                                    Text {
-                                        text: qsTr("EDIT NOTES")
-                                        font.bold: true
-                                        font.pixelSize: root.fs(10.5)
-                                        color: root.textSecondary
-                                        anchors.verticalCenter: parent.verticalCenter
-                                    }
-                                }
-                                MouseArea {
-                                    id: editNotesMouse
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.editNotes()
-                                }
-                            }
-                            Item { Layout.fillHeight: true }
-                        }
-
-                        ColumnLayout {
-                            id: alertList
-                            visible: notesCard.alerting
+                        RowLayout {
                             Layout.fillWidth: true
-                            Layout.fillHeight: false
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: Math.round(5 * root.u)
+                            spacing: 8
 
-                            Repeater {
-                                model: root.activeWarnings
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: false
-                                    spacing: 8
-                                    Rectangle {
-                                        Layout.alignment: Qt.AlignTop
-                                        Layout.topMargin: Math.round(4 * root.u)
-                                        Layout.preferredWidth: Math.round(8 * root.u)
-                                        Layout.preferredHeight: Math.round(8 * root.u)
-                                        radius: width / 2
-                                        color: modelData.level === "error" ? root.red : root.amber
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData.text
-                                        font.bold: true
-                                        font.pixelSize: root.fs(11.5)
-                                        color: modelData.level === "error" ? root.red : "#8A4B00"
-                                        wrapMode: Text.WordWrap
-                                    }
-                                }
+                            Text {
+                                renderType: Text.NativeRendering
+                                text: qsTr("PROGRAM NOTES")
+                                font.family: root.uiFont
+                                font.weight: Font.DemiBold
+                                font.pixelSize: 11
+                                font.letterSpacing: 0.6
+                                color: "#475569"
+                            }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                renderType: Text.NativeRendering
+                                text: qsTr("Tap text box to edit")
+                                font.family: root.uiFont
+                                font.pixelSize: 11
+                                color: "#64748B"
                             }
                         }
 
                         Rectangle {
-                            visible: !notesCard.alerting
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            radius: 6
-                            color: notesMouse.pressed ? "#DBEAFE" : "#FFFFFF"
-                            border.color: root.fieldBorder
+                            radius: 5
+                            color: notesArea.containsMouse ? "#F0F9FF" : "#FFFFFF"
+                            border.color: notesArea.containsMouse ? root.blue : "#94A3B8"
                             border.width: 1
                             clip: true
 
-                            Text {
+                            Flickable {
                                 anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 8
-                                anchors.topMargin: 5
-                                anchors.bottomMargin: 5
-                                text: (root.currentBend && root.currentBend.notes) ? root.currentBend.notes : qsTr("Tap to write notes for this bend...")
-                                font.pixelSize: root.fs(11)
-                                color: (root.currentBend && root.currentBend.notes) ? root.textPrimary : "#94A3B8"
-                                wrapMode: Text.WordWrap
-                                elide: Text.ElideRight
+                                anchors.margins: 8
+                                contentWidth: width
+                                contentHeight: notesText.implicitHeight
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+
+                                Text {
+                                    id: notesText
+                                    renderType: Text.NativeRendering
+                                    width: parent.width
+                                    text: (root.currentBend && root.currentBend.notes && String(root.currentBend.notes).trim().length > 0)
+                                        ? root.currentBend.notes
+                                        : qsTr("Tap here to write operator notes for this bend move...")
+                                    font.family: root.uiFont
+                                    font.pixelSize: 12
+                                    lineHeight: 1.25
+                                    color: (root.currentBend && root.currentBend.notes && String(root.currentBend.notes).trim().length > 0)
+                                        ? root.textPrimary : "#64748B"
+                                    wrapMode: Text.WordWrap
+                                }
                             }
 
                             MouseArea {
-                                id: notesMouse
+                                id: notesArea
                                 anchors.fill: parent
+                                hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: root.editNotes()
+                                onClicked: {
+                                    if (!root.appState) return
+                                    var t = { text: (root.currentBend && root.currentBend.notes) ? root.currentBend.notes : "" }
+                                    root.appState.openOnScreenKeyboard(t, false, qsTr("PROGRAM NOTES"), function(v) {
+                                        root.setBendValue("notes", v)
+                                    })
+                                }
                             }
                         }
                     }
                 }
             }
 
-            // =================================================================
-            // RESULT RAIL: final position, load and limits, positions, override
-            // =================================================================
-            Rectangle {
-                Layout.preferredWidth: Math.round(264 * root.sx)
+            // -----------------------------------------------------------------
+            // RIGHT COLUMN (320 px): Blueprint + Calculated Result + Override
+            // -----------------------------------------------------------------
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 280
                 Layout.fillHeight: true
-                radius: 8
-                color: root.charcoal
-                border.color: "#0B0E12"
-                border.width: 1
+                spacing: 7
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: root.pad
-                    anchors.topMargin: Math.round(6 * root.u)
-                    spacing: 6
+                // CARD 1: LIVE BLUEPRINT CAD / VERTICAL Y DIAGRAM (height: 186)
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 186
+                    radius: 7
+                    color: root.blueprintBg
+                    border.color: root.darkBorder
+                    border.width: 1
+                    clip: true
 
-                    SectionTitle { title: qsTr("CALCULATED RESULT"); onDark: true }
-
-                    // The value that drives the stroke gets the emphasis
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Math.round(64 * root.u)
-                        radius: 8
-                        color: root.overrideEnabled ? root.red : root.blue
-
-                        Text {
-                            id: heroLabel
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.leftMargin: 10
-                            anchors.topMargin: Math.round(7 * root.u)
-                            text: qsTr("FINAL RAM POSITION")
-                            font.bold: true
-                            font.pixelSize: root.fs(10.5)
-                            font.letterSpacing: 0.4
-                            color: "#FFFFFF"
-                        }
-                        Rectangle {
-                            anchors.right: parent.right
-                            anchors.rightMargin: 10
-                            anchors.verticalCenter: heroLabel.verticalCenter
-                            width: heroTag.implicitWidth + 10
-                            height: heroTag.implicitHeight + 4
-                            radius: 3
-                            color: Qt.rgba(1, 1, 1, 0.22)
-                            Text {
-                                id: heroTag
-                                anchors.centerIn: parent
-                                text: root.overrideEnabled ? qsTr("OVERRIDE") : qsTr("CALCULATED")
-                                font.bold: true
-                                font.pixelSize: root.fs(8.5)
-                                color: "#FFFFFF"
-                            }
-                        }
-                        Text {
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.leftMargin: 10
-                            anchors.rightMargin: 10
-                            anchors.bottomMargin: Math.round(4 * root.u)
-                            horizontalAlignment: Text.AlignRight
-                            text: lenTxt(root.calculation.inUseFinalBendPosition)
-                            font.bold: true
-                            font.pixelSize: root.fs(26)
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 14
-                            font.family: "Monospace"
-                            color: "#FFFFFF"
-                        }
-                    }
-
-                    // Load against the 12.5 T limit, with every active warning below it
-                    Rectangle {
-                        id: loadTile
-                        readonly property bool warn: root.activeWarnings.length > 0
-                        readonly property color tone: root.calculation.tonnageError ? "#F87171" : (root.calculation.tonnageWarning ? "#FBBF24" : "#84CC16")
-                        Layout.fillWidth: true
-                        Layout.fillHeight: false
-                        implicitHeight: loadCol.implicitHeight + 2 * loadCol.anchors.margins
-                        radius: 6
-                        clip: true
-                        color: !warn ? "#2A313A" : (root.hasErrorWarning ? "#4A1F1F" : "#453512")
-                        border.color: !warn ? "#3A424D" : (root.hasErrorWarning ? "#F87171" : "#FBBF24")
-                        border.width: warn ? 1.5 : 1
-
-                        ColumnLayout {
-                            id: loadCol
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.margins: Math.round(8 * root.u)
-                            spacing: 5
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: false
-                                Text { text: qsTr("BEND TONNAGE"); font.bold: true; font.pixelSize: root.fs(10.5); color: "#CBD5E1" }
-                                Item { Layout.fillWidth: true }
-                                Text {
-                                    text: numberText(root.calculation.bendTonnage, 1, "0.0") + " T / 12.5 T"
-                                    font.bold: true; font.pixelSize: root.fs(13); font.family: "Monospace"
-                                    color: loadTile.tone
-                                }
-                            }
-                            Rectangle {
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: Math.round(8 * root.u)
-                                radius: height / 2
-                                color: "#11151A"
-                                Rectangle {
-                                    width: Math.min(parent.width, Math.max(4, parent.width * (Number(root.calculation.bendTonnage || 0) / 12.5)))
-                                    height: parent.height
-                                    radius: height / 2
-                                    color: loadTile.tone
-                                }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: false
-                                visible: !loadTile.warn
-                                spacing: 5
-                                Glyph { kind: "check"; tint: "#84CC16"; glyphSize: root.fs(12) }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: qsTr("GEOMETRY & TONNAGE VERIFIED")
-                                    font.bold: true; font.pixelSize: root.fs(10)
-                                    color: "#A3E635"
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            // The alert texts are shown in the notes strip.
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: false
-                                visible: loadTile.warn
-                                spacing: 5
-                                Glyph { kind: "alert"; tint: root.hasErrorWarning ? "#FCA5A5" : "#FCD34D"; glyphSize: root.fs(12) }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: root.activeWarnings.length === 1 ? qsTr("1 ALERT ACTIVE") : qsTr("%1 ALERTS ACTIVE").arg(root.activeWarnings.length)
-                                    font.bold: true; font.pixelSize: root.fs(10)
-                                    color: root.hasErrorWarning ? "#FCA5A5" : "#FCD34D"
-                                    elide: Text.ElideRight
-                                }
-                            }
-                        }
-                    }
-
-                    // Positions the calculator derives from the inputs
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
+                        anchors.fill: parent
                         spacing: 0
 
-                        CompactDroRow {
-                            label: qsTr("Clamp Position")
-                            value: lenTxt(root.calculation.clampPosition)
-                        }
-                        CompactDroRow {
-                            label: qsTr("Start Safety Clearance")
-                            value: lenTxt(root.calculation.startSafetyClearance)
-                        }
-                        CompactDroRow {
-                            label: qsTr("Retract After Bend")
-                            value: lenTxt(root.calculation.retractAfterBend)
-                        }
-                        CompactDroRow {
-                            label: qsTr("Total Bend Stroke")
-                            value: lenTxt(root.overrideEnabled ? root.calculation.overriddenTotalBendStroke : root.calculation.totalBendStroke)
-                        }
-                        CompactDroRow {
-                            label: qsTr("Inside Bend Radius")
-                            value: lenTxt(root.calculation.predictedInsideBendRadius)
-                            divider: false
-                        }
-                    }
-
-                    // The diagram explains the positions listed above.
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: false
-                        Layout.preferredHeight: Math.round(34 * root.u)
-                        radius: 6
-                        color: diagramMouse.pressed ? "#33404D" : "transparent"
-                        border.color: "#5FB4E0"
-                        border.width: 1.5
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: Math.round(6 * root.u)
-                            Glyph { kind: "diagram"; tint: "#8FD0F2"; glyphSize: root.fs(13); anchors.verticalCenter: parent.verticalCenter }
-                            Text {
-                                text: qsTr("VERTICAL POSITION DIAGRAM")
-                                font.bold: true
-                                font.pixelSize: root.fs(10.5)
-                                color: "#8FD0F2"
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-                        MouseArea {
-                            id: diagramMouse
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.showVerticalDiagram()
-                        }
-                    }
-
-                    // Final bend override, next to the position it replaces
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: false
-                        Layout.preferredHeight: Math.round(92 * root.u)
-                        radius: 6
-                        color: "#2A313A"
-                        border.color: root.overrideEnabled ? "#F87171" : "#3A424D"
-                        border.width: root.overrideEnabled ? 1.5 : 1
-
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: Math.round(8 * root.u)
-                            spacing: 6
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            color: "#0F172A"
 
                             RowLayout {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: false
-                                Layout.preferredHeight: Math.round(34 * root.u)
-                                Column {
-                                    Layout.fillWidth: true
-                                    spacing: 1
-                                    Text { text: qsTr("MANUAL RAM OVERRIDE"); font.bold: true; font.pixelSize: root.fs(10.5); font.letterSpacing: 0.4; color: root.overrideEnabled ? "#FCA5A5" : "#E2E8F0" }
-                                    Text { text: root.overrideEnabled ? qsTr("Formula bypassed") : qsTr("Automatic formula active"); font.pixelSize: root.fs(10); color: "#94A3B8" }
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 6
+                                spacing: 6
+
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    text: qsTr("LIVE PREVIEW")
+                                    font.family: root.uiFont
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 11
+                                    font.letterSpacing: 0.6
+                                    color: "#94A3B8"
                                 }
-                                ToggleSwitch {
-                                    checked: root.overrideEnabled
-                                    onColor: root.red
-                                    offColor: "#566070"
-                                    onToggled: {
-                                        var next = !root.overrideEnabled
-                                        if (next) {
-                                            // Without the controller opening there is no valid
-                                            // machine position to seed; never seed 0.000.
-                                            var calc = Number(root.calculation.calculatedFinalBendPosition)
-                                            if (!isFinite(calc)) return
-                                            root.setBendValue("overriddenFinalBendPosition", calc)
+                                Item { Layout.fillWidth: true }
+
+                                Rectangle {
+                                    Layout.preferredWidth: 152
+                                    Layout.preferredHeight: 20
+                                    radius: 4
+                                    color: "#1E293B"
+                                    border.color: "#334155"
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.margins: 1
+                                        spacing: 1
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            radius: 3
+                                            color: root.previewMode === "TOOLING" ? root.blue : "transparent"
+                                            Text {
+                                                renderType: Text.NativeRendering
+                                                anchors.centerIn: parent
+                                                text: qsTr("TOOLING")
+                                                font.family: root.uiFont
+                                                font.weight: Font.DemiBold
+                                                font.pixelSize: 10
+                                                color: root.previewMode === "TOOLING" ? "#FFFFFF" : "#94A3B8"
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.previewMode = "TOOLING"
+                                            }
                                         }
-                                        root.setBendValue("overrideFinalBendPositionEnabled", next)
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            radius: 3
+                                            color: root.previewMode === "VERTICAL" ? root.blue : "transparent"
+                                            Text {
+                                                renderType: Text.NativeRendering
+                                                anchors.centerIn: parent
+                                                text: qsTr("VERTICAL Y")
+                                                font.family: root.uiFont
+                                                font.weight: Font.DemiBold
+                                                font.pixelSize: 10
+                                                color: root.previewMode === "VERTICAL" ? "#FFFFFF" : "#94A3B8"
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.previewMode = "VERTICAL"
+                                            }
+                                        }
                                     }
                                 }
                             }
+                        }
 
-                            CompactParamRow {
-                                dark: true
-                                enabled: root.overrideEnabled
-                                paramLabel: qsTr("Forced Position")
-                                paramValue: dispLen(root.machineRamPosition(root.currentBend.overriddenFinalBendPosition), 4, "—")
-                                paramUnit: root.metric ? "mm" : "in"
-                                editable: root.overrideEnabled
-                                onEditTriggered: {
-                                    if (!root.appState) return
-                                    var t = { text: dispLen(root.machineRamPosition(root.currentBend.overriddenFinalBendPosition), 4, "0.0000") }
-                                    root.appState.openOnScreenKeyboard(t, true, qsTr("FORCED RAM POSITION"), function(v) {
-                                        root.setNumericValue("overriddenFinalBendPosition", root.fromLen(v))
-                                    })
+                        Canvas {
+                            id: blueprintCanvas
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            antialiasing: true
+
+                            onPaint: {
+                                var ctx = getContext("2d")
+                                var w = width
+                                var h = height
+                                ctx.clearRect(0, 0, w, h)
+
+                                ctx.strokeStyle = "#223143"
+                                ctx.lineWidth = 1
+                                for (var gx = 20; gx < w; gx += 20) {
+                                    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke()
+                                }
+                                for (var gy = 20; gy < h; gy += 20) {
+                                    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke()
+                                }
+
+                                if (root.previewMode === "VERTICAL") {
+                                    var xLine = 42
+                                    ctx.strokeStyle = "#475569"
+                                    ctx.lineWidth = 2
+                                    ctx.beginPath(); ctx.moveTo(xLine, 14); ctx.lineTo(xLine, h - 14); ctx.stroke()
+
+                                    var rows = [
+                                        { y: 26, color: "#38BDF8", label: "SAFETY CLEAR", val: root.numberText(root.calculation.startSafetyClearance, 3, "—") + "\"" },
+                                        { y: 60, color: "#A78BFA", label: "RETRACT AFTER", val: root.numberText(root.calculation.retractAfterBend, 3, "—") + "\"" },
+                                        { y: 94, color: "#FACC15", label: "CLAMP POS", val: root.numberText(root.calculation.clampPosition, 3, "—") + "\"" },
+                                        { y: 130, color: "#4ADE80", label: "FINAL BEND Y", val: root.numberText(root.calculation.inUseFinalBendPosition, 3, "—") + "\"" }
+                                    ]
+                                    for (var i = 0; i < rows.length; i++) {
+                                        var r = rows[i]
+                                        ctx.fillStyle = r.color
+                                        ctx.beginPath(); ctx.arc(xLine, r.y, 4, 0, Math.PI * 2); ctx.fill()
+                                        ctx.strokeStyle = r.color
+                                        ctx.lineWidth = 1
+                                        ctx.beginPath(); ctx.moveTo(xLine + 6, r.y); ctx.lineTo(w - 10, r.y); ctx.stroke()
+
+                                        ctx.font = "bold 11px Consolas"
+                                        ctx.fillStyle = "#CBD5E1"
+                                        ctx.textAlign = "left"
+                                        ctx.fillText(r.label, xLine + 12, r.y - 4)
+                                        ctx.fillStyle = r.color
+                                        ctx.textAlign = "right"
+                                        ctx.fillText(r.val, w - 10, r.y - 4)
+                                    }
+                                    return
+                                }
+
+                                // Real catalog tooling (same DXF outlines the RUN canvas
+                                // uses), scaled 1:1 with the material thickness.
+                                var angle = Number(root.currentBend.desiredBendAngle || 90.0)
+                                var vOpen = Number(root.currentDie.vdieOpeningInch || 0.472)
+                                var thick = Math.max(0.005, Number(root.currentBend.materialThickness || 0.060))
+                                var punchPoly = root.punchOutline()
+                                var dieShape = root.dieOutline()
+                                var punchH = Number(root.currentPunch.heightInch || 4.603)
+                                var dieH = dieShape ? dieShape.height : Number(root.currentDie.heightInch || 1.870)
+                                if (punchPoly) {
+                                    punchH = 0
+                                    for (var pi = 0; pi < punchPoly.length; pi++) punchH = Math.max(punchH, punchPoly[pi].y)
+                                }
+                                // Air-bend depth below the die top for the requested angle.
+                                var halfA = Math.max(5, Math.min(89.5, angle * 0.5)) * Math.PI / 180
+                                var depth = Math.min(dieH * 0.9, (vOpen * 0.5) / Math.tan(halfA))
+                                var spanTop = punchH + thick - depth
+                                var s = Math.min((h - 20) / (spanTop + dieH), (w - 20) / 4.2)
+                                var cx = w * 0.45
+                                var dieY = 10 + spanTop * s
+                                function px(x) { return cx + x * s }
+                                function py(y) { return dieY - y * s }
+                                function drawPoly(poly, dx, dy, fill0, fill1, stroke) {
+                                    ctx.beginPath()
+                                    for (var k = 0; k < poly.length; k++) {
+                                        var X = px(poly[k].x + dx), Y = py(poly[k].y + dy)
+                                        if (k === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y)
+                                    }
+                                    ctx.closePath()
+                                    var g = ctx.createLinearGradient(0, py(dy + 1), 0, py(dy - 1))
+                                    g.addColorStop(0, fill0); g.addColorStop(1, fill1)
+                                    ctx.fillStyle = g
+                                    ctx.fill()
+                                    ctx.strokeStyle = stroke
+                                    ctx.lineWidth = 1.4
+                                    ctx.stroke()
+                                }
+
+                                // Die (top at y = 0)
+                                if (dieShape) {
+                                    var minX = Infinity, maxX = -Infinity
+                                    for (var di = 0; di < dieShape.poly.length; di++) {
+                                        minX = Math.min(minX, dieShape.poly[di].x)
+                                        maxX = Math.max(maxX, dieShape.poly[di].x)
+                                    }
+                                    drawPoly(dieShape.poly, -(minX + maxX) * 0.5, 0, "#334155", "#1E293B", "#60A5FA")
+                                } else {
+                                    var hw = Math.max(vOpen, 1.0)
+                                    drawPoly([{ x: -hw, y: 0 }, { x: -vOpen * 0.5, y: 0 }, { x: 0, y: -vOpen * 0.5 },
+                                              { x: vOpen * 0.5, y: 0 }, { x: hw, y: 0 }, { x: hw, y: -dieH }, { x: -hw, y: -dieH }],
+                                             0, 0, "#334155", "#1E293B", "#60A5FA")
+                                }
+
+                                // Bent sheet: outer vertex at -depth, legs rest on the V shoulders.
+                                var legRise = (Math.PI - 2 * halfA) * 0.5
+                                var leg = Math.max(vOpen * 1.4, 1.2)
+                                var vy = -depth + thick * 0.5
+                                ctx.beginPath()
+                                ctx.moveTo(px(-Math.cos(legRise) * leg), py(vy + Math.sin(legRise) * leg))
+                                ctx.lineTo(px(0), py(vy))
+                                ctx.lineTo(px(Math.cos(legRise) * leg), py(vy + Math.sin(legRise) * leg))
+                                ctx.strokeStyle = "#CBD5E1"
+                                ctx.lineWidth = Math.max(2, thick * s)
+                                ctx.lineJoin = "round"
+                                ctx.lineCap = "butt"
+                                ctx.stroke()
+
+                                // Punch (tip on the inside of the bend)
+                                var tipY = -depth + thick
+                                if (punchPoly) {
+                                    drawPoly(punchPoly, 0, tipY, "#475569", "#293548", "#F87171")
+                                } else {
+                                    drawPoly([{ x: -0.3, y: punchH }, { x: 0.3, y: punchH }, { x: 0.3, y: punchH * 0.7 },
+                                              { x: 0.08, y: 0.4 }, { x: 0, y: 0 }, { x: -0.08, y: 0.4 }, { x: -0.3, y: punchH * 0.7 }],
+                                             0, tipY, "#475569", "#293548", "#F87171")
+                                }
+                                var lx = px(-Math.cos(legRise) * leg), rx = px(Math.cos(legRise) * leg)
+                                var ry = py(vy + Math.sin(legRise) * leg)
+                                if (root.backGaugeEnabled) {
+                                    ctx.fillStyle = "#0284C7"
+                                    ctx.fillRect(rx + 4, ry - 7, 28, 14)
+                                    ctx.strokeStyle = "#38BDF8"
+                                    ctx.lineWidth = 1
+                                    ctx.strokeRect(rx + 4, ry - 7, 28, 14)
+                                    ctx.fillStyle = "#FFFFFF"
+                                    ctx.font = "bold 10px Consolas"
+                                    ctx.textAlign = "center"
+                                    ctx.fillText("BG", rx + 18, ry + 3)
+                                }
+
+                                ctx.fillStyle = "rgba(15, 23, 42, 0.92)"
+                                ctx.fillRect(10, 10, 56, 22)
+                                ctx.strokeStyle = "#FACC15"
+                                ctx.lineWidth = 1.2
+                                ctx.strokeRect(10, 10, 56, 22)
+                                ctx.fillStyle = "#FEF08A"
+                                ctx.font = "bold 12px Consolas"
+                                ctx.textAlign = "center"
+                                ctx.fillText(angle.toFixed(1) + "°", 38, 25)
+
+                                ctx.font = "bold 11px Consolas"
+                                ctx.textAlign = "right"
+                                ctx.fillStyle = "#60A5FA"
+                                ctx.fillText("V " + vOpen.toFixed(3) + "\"", w - 10, 21)
+                                ctx.fillStyle = "#CBD5E1"
+                                ctx.fillText("t " + root.numberText(root.currentBend.materialThickness, 3, "0.060") + "\"", w - 10, 37)
+                            }
+                        }
+                    }
+                }
+
+                // CARD 2: CALCULATED RESULT & MANUAL OVERRIDE
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: 7
+                    color: root.darkPanel
+                    border.color: root.darkBorder
+                    border.width: 1
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 6
+
+                        // Final Ram Position Hero
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 44
+                            radius: 5
+                            color: root.overrideEnabled ? root.red : root.blue
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                Column {
+                                    spacing: 1
+                                    Text {
+                                        renderType: Text.NativeRendering
+                                        text: qsTr("FINAL RAM POSITION")
+                                        font.family: root.uiFont
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 11
+                                        color: "#E0F2FE"
+                                    }
+                                    Text {
+                                        renderType: Text.NativeRendering
+                                        text: root.overrideEnabled ? qsTr("MANUAL OVERRIDE") : qsTr("CALCULATED TARGET")
+                                        font.family: root.uiFont
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 10
+                                        color: "#FFFFFF"
+                                    }
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    text: numberText(root.calculation.inUseFinalBendPosition, 3, "—") + "\""
+                                    font.bold: true
+                                    font.pixelSize: 20
+                                    font.family: root.monoFont
+                                    color: "#FFFFFF"
+                                }
+                            }
+                        }
+
+                        // Bend Tonnage + Verification
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 50
+                            radius: 5
+                            color: root.darkCard
+                            border.color: root.activeWarnings.length > 0 ? (root.calculation.tonnageError ? root.red : root.amber) : root.darkBorder
+                            border.width: 1
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                spacing: 3
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text { renderType: Text.NativeRendering; text: qsTr("BEND TONNAGE"); font.family: root.uiFont; font.weight: Font.DemiBold; font.pixelSize: 11; color: "#94A3B8" }
+                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        renderType: Text.NativeRendering
+                                        text: numberText(root.calculation.bendTonnage, 1, "0.0") + " T / 12.5 T"
+                                        font.bold: true
+                                        font.pixelSize: 12
+                                        font.family: root.monoFont
+                                        color: root.calculation.tonnageError ? "#F87171" : (root.calculation.tonnageWarning ? "#FBBF24" : "#4ADE80")
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 6
+                                    radius: 3
+                                    color: "#334155"
+                                    Rectangle {
+                                        width: Math.min(parent.width, Math.max(4, parent.width * (Number(root.calculation.bendTonnage || 0) / 12.5)))
+                                        height: parent.height
+                                        radius: 3
+                                        color: root.calculation.tonnageError ? root.red : (root.calculation.tonnageWarning ? root.amber : root.green)
+                                    }
+                                }
+
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    Layout.fillWidth: true
+                                    text: root.activeWarnings.length > 0 ? root.activeWarnings[0].text : qsTr("✓ GEOMETRY & TONNAGE VERIFIED")
+                                    font.family: root.uiFont
+                                    font.weight: Font.DemiBold
+                                    font.pixelSize: 10
+                                    elide: Text.ElideRight
+                                    color: root.activeWarnings.length > 0 ? (root.calculation.tonnageError ? "#F87171" : "#FBBF24") : "#4ADE80"
+                                }
+                            }
+                        }
+
+                        // Compact Card Grid for ALL 5 Calculated Readouts (Matching HTML Proposal 1!)
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: 5
+                            rowSpacing: 5
+
+                            CalcMiniTile {
+                                Layout.fillWidth: true
+                                label: qsTr("Clamp Pos")
+                                value: numberText(root.calculation.clampPosition, 3, "—") + "\""
+                            }
+                            CalcMiniTile {
+                                Layout.fillWidth: true
+                                label: qsTr("Safety Clear")
+                                value: numberText(root.calculation.startSafetyClearance, 3, "—") + "\""
+                            }
+                            CalcMiniTile {
+                                Layout.fillWidth: true
+                                label: qsTr("Retract After")
+                                value: numberText(root.calculation.retractAfterBend, 3, "—") + "\""
+                            }
+                            CalcMiniTile {
+                                Layout.fillWidth: true
+                                label: qsTr("Bend Stroke")
+                                value: numberText(root.overrideEnabled ? root.calculation.overriddenTotalBendStroke : root.calculation.totalBendStroke, 4, "—") + "\""
+                            }
+                            CalcMiniTile {
+                                Layout.columnSpan: 2
+                                Layout.fillWidth: true
+                                label: qsTr("Inside Bend Radius")
+                                value: numberText(root.calculation.predictedInsideBendRadius, 4, "—") + " in"
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
+
+                        // MANUAL RAM OVERRIDE
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 74
+                            radius: 5
+                            color: root.darkCard
+                            border.color: root.overrideEnabled ? root.red : root.darkBorder
+                            border.width: 1
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 7
+                                spacing: 5
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Column {
+                                        Text {
+                                            renderType: Text.NativeRendering
+                                            text: qsTr("MANUAL RAM OVERRIDE")
+                                            font.family: root.uiFont
+                                            font.weight: Font.DemiBold
+                                            font.pixelSize: 11
+                                            color: root.overrideEnabled ? "#FCA5A5" : "#FFFFFF"
+                                        }
+                                        Text {
+                                            renderType: Text.NativeRendering
+                                            text: root.overrideEnabled ? qsTr("Formula bypassed") : qsTr("Automatic formula active")
+                                            font.family: root.uiFont
+                                            font.pixelSize: 10
+                                            color: "#94A3B8"
+                                        }
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Rectangle {
+                                        width: 42; height: 22; radius: 11
+                                        color: root.overrideEnabled ? root.red : "#475569"
+                                        Rectangle {
+                                            width: 16; height: 16; radius: 8
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            x: root.overrideEnabled ? (parent.width - 19) : 3
+                                            color: "#FFFFFF"
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                var next = !root.overrideEnabled
+                                                if (next) {
+                                                    var calc = Number(root.calculation.calculatedFinalBendPosition)
+                                                    if (!isFinite(calc)) return
+                                                    root.setBendValue("overriddenFinalBendPosition", calc)
+                                                }
+                                                root.setBendValue("overrideFinalBendPositionEnabled", next)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 28
+                                    radius: 4
+                                    color: "#0F172A"
+                                    border.color: root.overrideEnabled ? "#F87171" : "#475569"
+                                    opacity: root.overrideEnabled ? 1.0 : 0.5
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        Text {
+                                            renderType: Text.NativeRendering
+                                            text: qsTr("Forced Position")
+                                            font.family: root.uiFont
+                                            font.weight: Font.DemiBold
+                                            font.pixelSize: 11
+                                            color: "#94A3B8"
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                        Text {
+                                            renderType: Text.NativeRendering
+                                            text: numberText(root.machineRamPosition(root.currentBend.overriddenFinalBendPosition), 3, "—") + " in"
+                                            font.bold: true
+                                            font.pixelSize: 12
+                                            font.family: root.monoFont
+                                            color: "#FFFFFF"
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        enabled: root.overrideEnabled
+                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onClicked: {
+                                            if (!root.appState) return
+                                            var t = { text: numberText(root.machineRamPosition(root.currentBend.overriddenFinalBendPosition), 3, "0.000") }
+                                            root.appState.openOnScreenKeyboard(t, true, qsTr("FORCED RAM POSITION"), function(v) {
+                                                root.setNumericValue("overriddenFinalBendPosition", v)
+                                            })
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1445,547 +1730,519 @@ Item {
             }
         }
 
-        // 3. FOOTER ACTIONS
+        // =====================================================================
+        // 3. BOTTOM ACTION BAR (height: 40)
+        // =====================================================================
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 40
+            spacing: 8
+
+            ActionBtn {
+                Layout.preferredWidth: 122
+                label: root.editing ? qsTr("CANCEL") : qsTr("+ NEW BEND")
+                bgColor: root.editing ? root.red : root.blue
+                onTriggered: root.editing ? root.cancelEditing() : root.createNew()
+            }
+
+            ActionBtn {
+                Layout.preferredWidth: 96
+                label: qsTr("✓ SAVE")
+                bgColor: root.green
+                enabled: root.canSave
+                onTriggered: root.saveEditing()
+            }
+
+            ActionBtn {
+                Layout.preferredWidth: 108
+                label: qsTr("DUPLICATE")
+                bgColor: root.orange
+                enabled: root.hasBends && !root.creatingNew
+                onTriggered: root.duplicateCurrent()
+            }
+
+            ActionBtn {
+                Layout.preferredWidth: 86
+                label: qsTr("RESET")
+                bgColor: root.slate
+                enabled: root.editing && root.hasBends
+                onTriggered: root.resetEditing()
+            }
+
+            Item { Layout.fillWidth: true }
+
+            ActionBtn {
+                Layout.preferredWidth: 230
+                label: qsTr("↓ LOAD BEND INTO PROGRAM")
+                bgColor: root.charcoal
+                borderColor: "#475569"
+                enabled: root.hasBends && !root.editing
+                onTriggered: {
+                    if (root.appState) {
+                        root.appState.createBendAction("load",
+                            root.currentBend.name || "Bend",
+                            root.currentBend,
+                            root.currentPunch,
+                            root.currentDie,
+                            root.currentMaterial,
+                            Number(root.calculation.inUseFinalBendPosition),
+                            Number(root.calculation.bendTonnage))
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // REUSABLE COMPONENTS (Pixel-faithful to Proposal 1 HTML)
+    // =========================================================================
+
+    component ToolSelectorTile: Rectangle {
+        id: tile
+        property string category: "▼ PUNCH"
+        property string toolName: ""
+        property string specText: ""
+        property color accent: root.red
+        property var items: []
+        property int currentIndex: 0
+        readonly property bool menuOpen: tilePopup.visible
+        signal selected(int index)
+
+        radius: 5
+        color: tileMouse.containsMouse || tilePopup.opened ? "#F0F9FF" : "#FFFFFF"
+        border.color: tilePopup.opened || tileMouse.containsMouse ? accent : "#CBD5E1"
+        border.width: 1
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 9
+            anchors.rightMargin: 8
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            spacing: 2
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    renderType: Text.NativeRendering
+                    text: tile.category
+                    font.family: root.uiFont
+                    font.bold: true
+                    font.pixelSize: 11
+                    color: tile.accent
+                }
+                Item { Layout.fillWidth: true }
+                Text {
+                    renderType: Text.NativeRendering
+                    text: tile.specText
+                    font.bold: true
+                    font.pixelSize: 11
+                    font.family: root.monoFont
+                    color: root.textMuted
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    text: tile.toolName
+                    font.family: root.uiFont
+                    font.bold: true
+                    font.pixelSize: 12
+                    color: root.textPrimary
+                    elide: Text.ElideRight
+                }
+                Text {
+                    renderType: Text.NativeRendering
+                    text: tilePopup.opened ? "▲" : "▼"
+                    font.pixelSize: 10
+                    color: "#64748B"
+                }
+            }
+        }
+
+        MouseArea {
+            id: tileMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tilePopup.opened ? tilePopup.close() : tilePopup.open()
+        }
+
+        ToolPickerPopup {
+            id: tilePopup
+            y: tile.height + 2
+            width: Math.max(tile.width, 280)
+            category: tile.category
+            accent: tile.accent
+            items: tile.items
+            currentIndex: tile.currentIndex
+            onPicked: function(idx) { tile.selected(idx) }
+        }
+    }
+
+    component ToolSelectorRow: Rectangle {
+        id: rowSel
+        property string category: "■ MATERIAL"
+        property string toolName: ""
+        property string specText: ""
+        property color accent: root.green
+        property var items: []
+        property int currentIndex: 0
+        readonly property bool menuOpen: rowPopup.visible
+        signal selected(int index)
+
+        radius: 5
+        color: rowMouse.containsMouse || rowPopup.opened ? "#F0FDF4" : "#FFFFFF"
+        border.color: rowPopup.opened || rowMouse.containsMouse ? accent : "#CBD5E1"
+        border.width: 1
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 9
+            anchors.rightMargin: 10
+            spacing: 8
+
+            Text {
+                renderType: Text.NativeRendering
+                text: rowSel.category
+                font.family: root.uiFont
+                font.bold: true
+                font.pixelSize: 11
+                color: rowSel.accent
+            }
+            Text {
+                renderType: Text.NativeRendering
+                Layout.fillWidth: true
+                text: rowSel.toolName
+                font.family: root.uiFont
+                font.bold: true
+                font.pixelSize: 12
+                color: root.textPrimary
+                elide: Text.ElideRight
+            }
+            Text {
+                renderType: Text.NativeRendering
+                text: rowSel.specText
+                font.bold: true
+                font.pixelSize: 11
+                font.family: root.monoFont
+                color: root.textMuted
+            }
+            Text {
+                renderType: Text.NativeRendering
+                text: rowPopup.opened ? "▲" : "▼"
+                font.pixelSize: 10
+                color: "#64748B"
+            }
+        }
+
+        MouseArea {
+            id: rowMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: rowPopup.opened ? rowPopup.close() : rowPopup.open()
+        }
+
+        ToolPickerPopup {
+            id: rowPopup
+            y: rowSel.height + 2
+            width: rowSel.width
+            category: rowSel.category
+            accent: rowSel.accent
+            items: rowSel.items
+            currentIndex: rowSel.currentIndex
+            onPicked: function(idx) { rowSel.selected(idx) }
+        }
+    }
+
+    component ToolPickerPopup: Popup {
+        id: picker
+        property string category: "PUNCH"
+        property color accent: root.blue
+        property var items: []
+        property int currentIndex: 0
+        signal picked(int index)
+
+        implicitHeight: Math.min(220, (pickerList.contentHeight > 0 ? pickerList.contentHeight : 160) + 8)
+        padding: 4
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+        background: Rectangle {
+            radius: 6
+            color: "#FFFFFF"
+            border.color: picker.accent
+            border.width: 2
+        }
+
+        contentItem: ListView {
+            id: pickerList
+            clip: true
+            model: picker.items
+            spacing: 2
+
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AsNeeded
+                width: 6
+                contentItem: Rectangle { radius: 3; color: "#94A3B8" }
+            }
+
+            delegate: Rectangle {
+                width: ListView.view.width
+                height: 44
+                radius: 4
+                color: index === picker.currentIndex ? Qt.alpha(picker.accent, 0.12) : (pItemMouse.containsMouse ? "#F1F5F9" : "transparent")
+                border.color: index === picker.currentIndex ? picker.accent : "transparent"
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    anchors.topMargin: 4
+                    anchors.bottomMargin: 4
+                    spacing: 2
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: modelData.name || ("Tool " + (index + 1))
+                        font.family: root.uiFont
+                        font.bold: true
+                        font.pixelSize: 12
+                        color: index === picker.currentIndex ? picker.accent : root.textPrimary
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: {
+                            if (picker.category.indexOf("PUNCH") >= 0)
+                                return "H: " + Number(modelData.heightInch || 0).toFixed(3) + "\" · " + (modelData.punchAngleDegree ? modelData.punchAngleDegree + "°" : "") + " · " + (modelData.punchProfileType || "PUNCH")
+                            if (picker.category.indexOf("DIE") >= 0)
+                                return "V: " + Number(modelData.vdieOpeningInch || 0).toFixed(3) + "\" · H: " + Number(modelData.heightInch || 0).toFixed(3) + "\""
+                            return "Tensile: " + (modelData.materialTensileStrengthPsi ? Math.round(modelData.materialTensileStrengthPsi / 1000) + "k PSI" : "60k PSI")
+                        }
+                        font.family: root.monoFont
+                        font.pixelSize: 11
+                        color: root.textSecondary
+                        elide: Text.ElideRight
+                    }
+                }
+
+                MouseArea {
+                    id: pItemMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        picker.picked(index)
+                        picker.close()
+                    }
+                }
+            }
+        }
+    }
+
+    component InputTile: Rectangle {
+        id: inTile
+        property string label: ""
+        property string value: ""
+        property string unit: ""
+        property bool primary: false
+        property bool editable: true
+        signal triggered()
+
+        radius: 5
+        color: !editable ? "#F1F5F9" : (inMouse.containsMouse ? "#E0F2FE" : (primary ? root.primaryInputBg : root.inputBg))
+        border.color: !editable ? "#E2E8F0" : (inMouse.containsMouse ? root.blue : (primary ? root.primaryInputBorder : root.inputBorderColor))
+        border.width: 1
+        opacity: editable ? 1.0 : 0.6
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            anchors.topMargin: 4
+            anchors.bottomMargin: 4
+            spacing: 1
+
+            Text {
+                renderType: Text.NativeRendering
+                text: inTile.label
+                font.family: root.uiFont
+                font.bold: true
+                font.pixelSize: 11
+                color: inTile.primary ? "#0284C7" : "#64748B"
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+
+            Row {
+                spacing: 4
+                Text {
+                    renderType: Text.NativeRendering
+                    text: inTile.value
+                    font.bold: true
+                    font.pixelSize: 13
+                    font.family: root.monoFont
+                    color: root.textPrimary
+                    anchors.baseline: unitTxt.baseline
+                }
+                Text {
+                    id: unitTxt
+                    renderType: Text.NativeRendering
+                    visible: inTile.unit.length > 0
+                    text: inTile.unit
+                    font.family: root.uiFont
+                    font.bold: true
+                    font.pixelSize: 11
+                    color: "#64748B"
+                }
+            }
+        }
+
+        MouseArea {
+            id: inMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: inTile.editable
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: inTile.triggered()
+        }
+    }
+
+    component LabeledInputBox: ColumnLayout {
+        id: lBox
+        property string label: ""
+        property string value: ""
+        property string unit: ""
+        property bool primary: false
+        property bool editable: true
+        signal triggered()
+
+        spacing: 3
+
+        Text {
+            renderType: Text.NativeRendering
+            text: lBox.label
+            font.family: root.uiFont
+            font.bold: true
+            font.pixelSize: 11
+            color: lBox.primary ? "#0284C7" : root.textSecondary
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
+
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: root.barH
-            radius: 7
-            color: root.cardBg
-            border.color: root.cardBorderColor
+            Layout.preferredHeight: 36
+            radius: 5
+            color: !lBox.editable ? "#FFFFFF" : (lMouse.containsMouse ? "#E0F2FE" : (lBox.primary ? root.primaryInputBg : root.inputBg))
+            border.color: !lBox.editable ? "#CBD5E1" : (lMouse.containsMouse ? root.blue : (lBox.primary ? root.primaryInputBorder : root.inputBorderColor))
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                spacing: 8
-
-                BarButton {
-                    Layout.preferredWidth: Math.round(120 * root.sx)
-                    glyph: root.editing ? "close" : "plus"
-                    label: root.editing ? qsTr("CANCEL") : qsTr("NEW BEND")
-                    fill: root.editing ? root.red : root.blue
-                    onTriggered: root.editing ? root.cancelEditing() : root.createNew()
-                }
-
-                BarButton {
-                    Layout.preferredWidth: Math.round(90 * root.sx)
-                    glyph: "check"
-                    label: qsTr("SAVE")
-                    fill: root.green
-                    active: root.canSave
-                    onTriggered: root.saveEditing()
-                }
-
-                BarButton {
-                    Layout.preferredWidth: Math.round(100 * root.sx)
-                    label: qsTr("DUPLICATE")
-                    fill: root.orange
-                    active: root.hasBends && !root.creatingNew
-                    onTriggered: root.duplicateCurrent()
-                }
-
-                BarButton {
-                    Layout.preferredWidth: Math.round(80 * root.sx)
-                    label: qsTr("RESET")
-                    fill: root.slate
-                    active: root.editing && root.hasBends
-                    onTriggered: root.resetEditing()
-                }
-
+                anchors.rightMargin: 7
+                spacing: 3
                 Text {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.saveHint
+                    renderType: Text.NativeRendering
+                    text: lBox.value
                     font.bold: true
-                    font.pixelSize: root.fs(10)
-                    color: root.canSave ? root.amber : (root.hasUnsavedChanges ? root.red : root.textMuted)
-                    elide: Text.ElideRight
-                }
-
-                BarButton {
-                    Layout.preferredWidth: Math.round(220 * root.sx)
-                    glyph: "load"
-                    label: qsTr("LOAD BEND INTO PROGRAM")
-                    fill: root.charcoal
-                    active: root.hasBends && !root.editing
-                    onTriggered: {
-                        if (root.appState) {
-                            root.appState.createBendAction("load",
-                                root.currentBend.name || "Bend",
-                                root.currentBend,
-                                root.currentPunch,
-                                root.currentDie,
-                                root.currentMaterial,
-                                Number(root.calculation.inUseFinalBendPosition),
-                                Number(root.calculation.bendTonnage))
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // =========================================================================
-    // REUSABLE SUBCOMPONENTS
-    // =========================================================================
-
-    // Stroke icons on a 16x16 grid. The press image has no emoji font, so
-    // pictographs are drawn instead of typed.
-    component Glyph: Canvas {
-        id: glyphCanvas
-        property string kind: "down"
-        property color tint: "#FFFFFF"
-        property real glyphSize: 16
-        implicitWidth: glyphSize
-        implicitHeight: glyphSize
-        antialiasing: true
-        onKindChanged: requestPaint()
-        onTintChanged: requestPaint()
-        onWidthChanged: requestPaint()
-        onPaint: {
-            var c = getContext("2d")
-            c.reset()
-            var k = Math.min(width, height) / 16
-            c.scale(k, k)
-            c.strokeStyle = glyphCanvas.tint
-            c.lineWidth = 1.9
-            c.lineCap = "round"
-            c.lineJoin = "round"
-            var strokes = []
-            switch (glyphCanvas.kind) {
-            case "up": strokes = [[3, 10.5, 8, 5.5, 13, 10.5]]; break
-            case "left": strokes = [[10.5, 3, 5.5, 8, 10.5, 13]]; break
-            case "right": strokes = [[5.5, 3, 10.5, 8, 5.5, 13]]; break
-            case "close": strokes = [[4, 4, 12, 12], [12, 4, 4, 12]]; break
-            case "plus": strokes = [[8, 3, 8, 13], [3, 8, 13, 8]]; break
-            case "check": strokes = [[3, 8.5, 6.5, 12, 13, 4.5]]; break
-            case "edit": strokes = [[3, 13, 3.7, 10.1, 10.8, 3, 13, 5.2, 5.9, 12.3, 3, 13], [9.4, 4.4, 11.6, 6.6]]; break
-            case "trash": strokes = [[2.5, 4.5, 13.5, 4.5], [6.2, 4.5, 6.2, 2.5, 9.8, 2.5, 9.8, 4.5],
-                                     [4.2, 4.5, 5, 13.5, 11, 13.5, 11.8, 4.5], [6.8, 7, 6.8, 11], [9.2, 7, 9.2, 11]]; break
-            case "load": strokes = [[8, 2, 8, 10], [4.5, 6.5, 8, 10, 11.5, 6.5], [2.5, 11, 2.5, 13.5, 13.5, 13.5, 13.5, 11]]; break
-            case "alert": strokes = [[8, 2.5, 14, 13, 2, 13, 8, 2.5], [8, 6.5, 8, 9.3], [8, 11.2, 8, 11.3]]; break
-            case "diagram": strokes = [[3, 2, 13, 2], [3, 14, 13, 14], [8, 4.5, 8, 11.5],
-                                       [6, 6.5, 8, 4.5, 10, 6.5], [6, 9.5, 8, 11.5, 10, 9.5]]; break
-            default: strokes = [[3, 5.5, 8, 10.5, 13, 5.5]]
-            }
-            c.beginPath()
-            for (var s = 0; s < strokes.length; s++) {
-                var p = strokes[s]
-                c.moveTo(p[0], p[1])
-                for (var i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1])
-            }
-            c.stroke()
-        }
-    }
-
-    component BarButton: Rectangle {
-        id: bb
-        property string label: ""
-        property string glyph: ""
-        property color fill: root.blue
-        property bool active: true
-        signal triggered()
-
-        implicitHeight: root.ctlH
-        implicitWidth: Math.max(implicitHeight, bbRow.implicitWidth + Math.round(22 * root.u))
-        radius: 5
-        color: !active ? "#94A3B8" : (bbMouse.pressed ? Qt.darker(fill, 1.3) : fill)
-        border.color: active ? Qt.darker(fill, 1.25) : "#8B95A1"
-        border.width: 1
-        opacity: active ? 1.0 : 0.6
-
-        Row {
-            id: bbRow
-            anchors.centerIn: parent
-            spacing: Math.round(6 * root.u)
-            Glyph {
-                visible: bb.glyph.length > 0
-                kind: bb.glyph
-                glyphSize: root.fs(14)
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            Text {
-                visible: bb.label.length > 0
-                text: bb.label
-                font.bold: true
-                font.pixelSize: root.fs(11)
-                color: "#FFFFFF"
-                anchors.verticalCenter: parent.verticalCenter
-            }
-        }
-
-        MouseArea {
-            id: bbMouse
-            anchors.fill: parent
-            enabled: bb.active
-            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: bb.triggered()
-        }
-    }
-
-    component ToggleSwitch: Rectangle {
-        id: sw
-        property bool checked: false
-        property color onColor: root.green
-        property color offColor: "#94A3B8"
-        signal toggled()
-
-        implicitWidth: Math.round(56 * root.u)
-        implicitHeight: Math.round(28 * root.u)
-        radius: height / 2
-        color: checked ? onColor : offColor
-
-        Rectangle {
-            width: sw.height - 6
-            height: width
-            radius: width / 2
-            anchors.verticalCenter: parent.verticalCenter
-            x: sw.checked ? (sw.width - width - 3) : 3
-            color: "#FFFFFF"
-            Behavior on x { NumberAnimation { duration: 150 } }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            // Finger-sized target around the visible switch.
-            anchors.margins: -6
-            cursorShape: Qt.PointingHandCursor
-            onClicked: sw.toggled()
-        }
-    }
-
-    // One level of surface only: a card holds its fields directly.
-    component Card: Rectangle {
-        radius: 8
-        color: root.cardFill
-        border.color: "#98A2AE"
-        border.width: 1
-    }
-
-    // Plain caption in a fixed-height row. Children declared on an instance
-    // are appended to the right of the caption (a state tag, a switch).
-    component SectionTitle: RowLayout {
-        id: st
-        property string title: ""
-        property bool onDark: false
-        property color ink: onDark ? "#AEB8C4" : "#3B4756"
-
-        Layout.fillWidth: true
-        Layout.fillHeight: false
-        Layout.preferredHeight: root.titleH
-        Layout.maximumHeight: root.titleH
-        spacing: 8
-
-        Text {
-            Layout.fillWidth: true
-            text: st.title
-            font.bold: true
-            font.pixelSize: root.fs(11)
-            font.letterSpacing: 1.0
-            color: st.ink
-            elide: Text.ElideRight
-        }
-    }
-
-    component ToolSelectorBar: Rectangle {
-        id: bar
-        property string category: "PUNCH"
-        property string toolName: ""
-        property string subSpec: ""
-        property color accent: root.red
-        property var items: []
-        property int currentIndex: 0
-        readonly property bool menuOpen: toolPopup.visible
-        signal selected(int index)
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.minimumHeight: Math.round(36 * root.u)
-        Layout.preferredHeight: Math.round(44 * root.u)
-        radius: 6
-        color: barMouse.containsMouse || toolPopup.opened ? "#F1F5F9" : "#FFFFFF"
-        border.color: toolPopup.opened ? accent : (barMouse.containsMouse ? accent : root.fieldBorder)
-        border.width: toolPopup.opened ? 2 : 1
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 8
-
-            // Category + spec on the first line, tool name on the second
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 1
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Text {
-                        text: bar.category
-                        font.bold: true
-                        font.pixelSize: root.fs(9.5)
-                        color: bar.accent
-                        font.letterSpacing: 0.6
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: bar.subSpec
-                        font.pixelSize: root.fs(9.5)
-                        color: root.textMuted
-                        elide: Text.ElideRight
-                        horizontalAlignment: Text.AlignRight
-                    }
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: bar.toolName.length > 0 ? bar.toolName : ("Select " + bar.category)
-                    font.bold: true
-                    font.pixelSize: root.fs(13)
+                    font.pixelSize: 13
+                    font.family: root.monoFont
                     color: root.textPrimary
-                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+                Text {
+                    renderType: Text.NativeRendering
+                    text: lBox.unit
+                    font.family: root.uiFont
+                    font.bold: true
+                    font.pixelSize: 11
+                    color: "#64748B"
                 }
             }
 
-            Glyph {
-                kind: toolPopup.opened ? "up" : "down"
-                tint: bar.accent
-                glyphSize: root.fs(14)
-            }
-        }
-
-        MouseArea {
-            id: barMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-                if (toolPopup.opened) toolPopup.close()
-                else toolPopup.open()
-            }
-        }
-
-        // Popup matching the exact width of the selector bar
-        Popup {
-            id: toolPopup
-            y: bar.height + 2
-            x: 0
-            width: bar.width
-            implicitHeight: Math.min(Math.round(236 * root.u), (toolList.contentHeight > 0 ? toolList.contentHeight : 160) + 8)
-            padding: 3
-            modal: false
-            focus: true
-            // PressOutside (not Parent) closed on the bar press and the click
-            // toggle then reopened it.
-            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-
-            background: Rectangle {
-                radius: 6
-                color: "#FFFFFF"
-                border.color: bar.accent
-                border.width: 2
-            }
-
-            contentItem: ListView {
-                id: toolList
-                clip: true
-                model: bar.items
-                spacing: 2
-
-                ScrollBar.vertical: ScrollBar {
-                    policy: ScrollBar.AsNeeded
-                    width: 6
-                    contentItem: Rectangle { radius: 3; color: "#94A3B8" }
-                }
-
-                delegate: Rectangle {
-                    id: itemDelegate
-                    width: ListView.view.width
-                    height: Math.round(42 * root.u)
-                    radius: 4
-                    color: {
-                        if (index === bar.currentIndex) return Qt.alpha(bar.accent, 0.12)
-                        if (itemMouse.containsMouse) return "#F1F5F9"
-                        return "transparent"
-                    }
-                    border.color: index === bar.currentIndex ? bar.accent : "transparent"
-                    border.width: 1
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 8
-                        spacing: 8
-
-                        Item {
-                            Layout.preferredWidth: root.fs(14)
-                            Layout.preferredHeight: root.fs(14)
-                            Glyph {
-                                anchors.centerIn: parent
-                                visible: index === bar.currentIndex
-                                kind: "check"
-                                tint: bar.accent
-                                glyphSize: root.fs(14)
-                            }
-                            Rectangle {
-                                anchors.centerIn: parent
-                                visible: index !== bar.currentIndex
-                                width: 5; height: 5; radius: 2.5
-                                color: "#94A3B8"
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 1
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: modelData.name || ("Tool " + (index + 1))
-                                font.bold: index === bar.currentIndex
-                                font.pixelSize: root.fs(12)
-                                color: index === bar.currentIndex ? bar.accent : root.textPrimary
-                                elide: Text.ElideRight
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: {
-                                    if (bar.category === "PUNCH") {
-                                        return "Height: " + root.lenTxt(Number(modelData.heightInch || 0)) + " · " + (modelData.punchAngleDegree ? modelData.punchAngleDegree + "°" : "") + " · " + (modelData.punchProfileType || "PUNCH")
-                                    } else if (bar.category === "DIE") {
-                                        return "V-Opening: " + root.lenTxt(Number(modelData.vdieOpeningInch || 0)) + " · Height: " + root.lenTxt(Number(modelData.heightInch || 0))
-                                    } else {
-                                        return "Tensile: " + (modelData.materialTensileStrengthPsi ? Math.round(modelData.materialTensileStrengthPsi / 1000) + "k PSI" : "60k PSI") + " · Springback: " + (modelData.materialSpringback || 1.0) + "°"
-                                    }
-                                }
-                                font.pixelSize: root.fs(9.5)
-                                color: root.textMuted
-                                elide: Text.ElideRight
-                            }
-                        }
-                    }
-
-                    MouseArea {
-                        id: itemMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            bar.selected(index)
-                            toolPopup.close()
-                        }
-                    }
-                }
+            MouseArea {
+                id: lMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: lBox.editable
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: lBox.triggered()
             }
         }
     }
 
-    // One input: a full-width bar with the label on the left and the value on
-    // the right. The whole bar is the touch target. Bars share the free height
-    // of their card. `dark` is the variant used on the result rail.
-    component CompactParamRow: Rectangle {
-        id: pr
-        property string paramLabel: ""
-        property string paramValue: ""
-        property string paramUnit: ""
-        property bool editable: true
-        property bool dark: false
-        signal editTriggered()
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.minimumHeight: Math.round(30 * root.u)
-        Layout.preferredHeight: root.rowH
-        Layout.maximumHeight: Math.round(50 * root.u)
-        radius: 6
-        color: pr.dark
-            ? (pr.editable ? (prMouse.pressed ? "#33404D" : "#11151A") : "#232931")
-            : (pr.editable ? (prMouse.pressed ? "#DBEAFE" : "#FFFFFF") : root.fieldOffBg)
-        border.color: pr.dark
-            ? (pr.editable ? "#F87171" : "#3A424D")
-            : (pr.editable ? root.fieldBorder : root.fieldOffBorder)
-        border.width: 1
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            spacing: 5
-
-            Text {
-                text: pr.paramLabel
-                font.bold: true; font.pixelSize: root.fs(11.5)
-                color: pr.dark
-                    ? (pr.editable ? "#E2E8F0" : "#7C8796")
-                    : (pr.editable ? root.textSecondary : root.textMuted)
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-            Text {
-                text: pr.paramValue
-                font.bold: true; font.pixelSize: root.fs(15); font.family: "Monospace"
-                color: pr.dark
-                    ? (pr.editable ? "#FFFFFF" : "#7C8796")
-                    : (pr.editable ? root.textPrimary : root.textMuted)
-            }
-            // Fixed slot, so values line up when units differ (in / IPM).
-            Text {
-                visible: pr.paramUnit.length > 0
-                Layout.minimumWidth: root.fs(22)
-                text: pr.paramUnit
-                font.pixelSize: root.fs(10)
-                color: pr.dark ? "#94A3B8" : root.textMuted
-            }
-        }
-
-        MouseArea {
-            id: prMouse
-            anchors.fill: parent
-            enabled: pr.editable
-            cursorShape: pr.editable ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: pr.editTriggered()
-        }
-    }
-
-    // Read-only calculated value on the result rail.
-    component CompactDroRow: Item {
-        id: dr
+    component CalcMiniTile: Rectangle {
         property string label: ""
         property string value: ""
-        property bool divider: true
-
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        Layout.minimumHeight: Math.round(20 * root.u)
-        Layout.preferredHeight: Math.round(30 * root.u)
+        Layout.preferredHeight: 28
+        radius: 4
+        color: root.darkCard
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 2; anchors.rightMargin: 2
-            spacing: 8
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            spacing: 4
             Text {
-                text: dr.label
-                font.pixelSize: root.fs(11)
-                color: "#CBD5E1"
+                renderType: Text.NativeRendering
+                text: label
+                font.family: root.uiFont
+                font.pixelSize: 11
+                color: "#94A3B8"
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
             Text {
-                text: dr.value
-                font.bold: true; font.pixelSize: root.fs(13); font.family: "Monospace"
-                color: "#FFFFFF"
+                renderType: Text.NativeRendering
+                text: value
+                font.bold: true
+                font.pixelSize: 12
+                font.family: root.monoFont
+                color: "#F8FAFC"
             }
         }
+    }
 
-        Rectangle {
-            visible: dr.divider
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: 1
-            color: "#343C47"
+    component ActionBtn: Rectangle {
+        id: aBtn
+        property string label: ""
+        property color bgColor: root.blue
+        property color borderColor: "transparent"
+        property bool enabled: true
+        signal triggered()
+
+        Layout.fillHeight: true
+        radius: 5
+        color: aBtn.enabled ? aBtn.bgColor : "#CBD5E1"
+        border.color: aBtn.enabled ? aBtn.borderColor : "transparent"
+        border.width: aBtn.borderColor !== "transparent" ? 1 : 0
+
+        Text {
+            anchors.centerIn: parent
+            renderType: Text.NativeRendering
+            text: aBtn.label
+            font.family: root.uiFont
+            font.bold: true
+            font.pixelSize: 12
+            color: aBtn.enabled ? "#FFFFFF" : "#64748B"
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: aBtn.enabled
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: aBtn.triggered()
         }
     }
 }
