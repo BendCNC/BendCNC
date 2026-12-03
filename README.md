@@ -62,7 +62,7 @@ programming and simulation, and on Android tablets connected to the controller o
    Manual shows the live value after each accepted tap.
    The same palm taps also work during the Manual **SEAT** (standalone seat); firmware r36e69+
    accepts `TH:TGT` while a SEAT is active. Firmware r36e69 also adds a hard over-target guard:
-   above target + 0.03 T no TH/SEAT path may command further descent (2026-12-03 a 1.00 T SEAT
+   above target + 0.1 T (r36e71; was 0.03 in r36e69, too tight for sensor noise) no TH/SEAT path may command further descent (2026-12-03 a 1.00 T SEAT
    overshot to 2.15 T). Root cause (fixed in r36e70): the r36e59 SEAT 0.45 IPM breakaway floor was written into the force-loop state, so the loop learned it as holding authority (ha=0.450 at 0.93 T) and kept descending. The floor is now dispatch-only and the over-target guard only zeroes the dispatched descent, leaving normal TH regulation unchanged.
    Firmware r36e68 also exempts Manual pedal TH RELEASE LOAD from the fine-leveling stall timeout
    (it aborted with `TH:ERROR:NO_PROGRESS mask=4` on a steady 2.9 mil split while both rams rose);
