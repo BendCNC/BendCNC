@@ -712,7 +712,7 @@ Item {
                         if (root.activeTab === 0) {
                             return (r.heightInch ? Number(r.heightInch).toFixed(3) + "\" H" : "0.000\" H")
                                     + " · " + (r.punchAngleDegree ? Number(r.punchAngleDegree).toFixed(1) + "°" : "0.0°")
-                                    + " · " + (r.punchProfileType || "STANDARD")
+                                    + " · " + String(r.punchProfileType || "STANDARD").replace("EXTREME_GOOSENECK", "X GOOSENECK")
                         } else if (root.activeTab === 1) {
                             return "V=" + (r.vdieOpeningInch ? Number(r.vdieOpeningInch).toFixed(3) + "\"" : "0.000\"")
                                     + " · " + (r.dieAngleDegree ? Number(r.dieAngleDegree).toFixed(1) + "°" : "0.0°")
@@ -817,7 +817,7 @@ Item {
                 anchors.centerIn: parent
                 text: {
                     var r = root.selectedRecord
-                    if (root.activeTab === 0) return String(r.punchProfileType || "STANDARD")
+                    if (root.activeTab === 0) return String(r.punchProfileType || "STANDARD").replace("EXTREME_GOOSENECK", "X GOOSENECK")
                     if (root.activeTab === 1) return (r.dieAngleDegree ? Number(r.dieAngleDegree).toFixed(0) + "° V-DIE" : "V-DIE")
                     var p = root.currentThicknessPref
                     return (p ? p.thicknessLabel + " · " : "") + "AIR BEND"
@@ -2105,7 +2105,7 @@ Item {
                                     readonly property bool isCur: String(root.selectedRecord.punchProfileType || "STANDARD").toUpperCase() === modelData
                                     width: 90; height: 26; radius: 3
                                     color: isCur ? root.redAccent : "#FFFFFF"; border.color: isCur ? root.redAccent : root.cardBorder; border.width: 1
-                                    Text { anchors.centerIn: parent; text: modelData.replace("_", " "); font.pixelSize: 8; font.bold: true; color: isCur ? "#FFFFFF" : root.ink }
+                                    Text { anchors.centerIn: parent; text: modelData === "EXTREME_GOOSENECK" ? "X GOOSENECK" : modelData; font.pixelSize: 10; font.bold: true; color: isCur ? "#FFFFFF" : root.ink }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.setStringField("punchProfileType", modelData) }
                                 }
                             }

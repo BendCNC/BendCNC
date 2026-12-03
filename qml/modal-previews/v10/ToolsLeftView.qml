@@ -2105,7 +2105,7 @@ Item {
                                     readonly property bool isCur: String(root.selectedRecord.punchProfileType || "STANDARD").toUpperCase() === modelData
                                     width: 90; height: 26; radius: 3
                                     color: isCur ? root.redAccent : "#FFFFFF"; border.color: isCur ? root.redAccent : root.cardBorder; border.width: 1
-                                    Text { anchors.centerIn: parent; text: modelData.replace("_", " "); font.pixelSize: 8; font.bold: true; color: isCur ? "#FFFFFF" : root.ink }
+                                    Text { anchors.centerIn: parent; text: modelData === "EXTREME_GOOSENECK" ? "X GOOSENECK" : modelData; font.pixelSize: 10; font.bold: true; color: isCur ? "#FFFFFF" : root.ink }
                                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.setStringField("punchProfileType", modelData) }
                                 }
                             }
