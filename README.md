@@ -60,6 +60,10 @@ programming and simulation, and on Android tablets connected to the controller o
    The serial transport allowlist accepts exactly `<TH:TGT:T.TT>` (0.5–24 T); before this the frame
    was rejected locally (`result=disabled`) and the TARGET display never changed. The TARGET field in
    Manual shows the live value after each accepted tap.
+   The same palm taps also work during the Manual **SEAT** (standalone seat); firmware r36e69+
+   accepts `TH:TGT` while a SEAT is active. Firmware r36e69 also adds a hard over-target guard:
+   above target + 0.03 T no TH/SEAT path may command further descent (2026-12-03 a 1.00 T SEAT
+   overshot to 2.15 T because the contact profile skipped the rate brake).
    Firmware r36e68 also exempts Manual pedal TH RELEASE LOAD from the fine-leveling stall timeout
    (it aborted with `TH:ERROR:NO_PROGRESS mask=4` on a steady 2.9 mil split while both rams rose);
    the absolute 0.025 in split abort still applies.

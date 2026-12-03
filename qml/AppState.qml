@@ -999,9 +999,11 @@ QtObject {
     // Manual Constant Tonnage Hold: each palm-switch tap during the hold
     // changes the live target (left -0.5 T, right +0.5 T) via TH:TGT (r36e66).
     function nudgeTonnageHoldTarget(delta) {
-        if (!tonnageHoldActive || manualMeasurementVisible || runActive || tonnageHoldStopRequested)
+        // Standalone SEAT (Manual) also follows the TH target (firmware r36e69).
+        var seat = standaloneSeatActive && toolChangeState !== "IDLE"
+        if ((!tonnageHoldActive && !seat) || manualMeasurementVisible || runActive || tonnageHoldStopRequested)
             return false
-        var current = isFinite(tonnageHoldActiveTarget) ? tonnageHoldActiveTarget : tonnageHoldTarget
+        var current = (!seat && isFinite(tonnageHoldActiveTarget)) ? tonnageHoldActiveTarget : tonnageHoldTarget
         var next = Math.max(0.5, Math.min(24.0, Math.round((current + delta) * 2) / 2))
         if (next === current)
             return false
