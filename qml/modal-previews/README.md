@@ -1,4 +1,4 @@
-# Modal design versions
+﻿# Modal design versions
 
 ## Production = v10 (since 2026-12-02)
 
@@ -9,10 +9,9 @@ V7ProgramsLeftView and V8SettingsLeftView. The Modal Designer (LATEST or
 `v10` show up in both the designer and the app. In `v10/PreviewScene.qml` the RUN,
 CREATE BEND, MANUAL and SETTINGS pages render the production components
 (`Production.RunView`, V7CreateBendLeftView, `Production.ManualModeView`,
-V8SettingsLeftView). The `RUN_PROPOSAL_*` cockpit pages are still design proposals. v1–v8 are historical. The
-replaced v10 drafts are kept in `v10/_archive/`.
+V8SettingsLeftView). The `RUN_PROPOSAL_*` cockpit pages are still design proposals. Older versions (v1-v8) and the v10 draft archive were removed from the repository (2026-12-03); only `current/` and `v10/` remain.
 
-CREATE BEND (2026-12-02) uses the Precision studio design from the designer`s`n`v10-gemini-precision/CreateBendLeftView.qml` (previous production view archived as`n`_archive/V7CreateBendLeftView.pre-designer-20261202.qml`). Its LIVE PREVIEW draws the real`ncatalog punch/die DXF outlines (`AppState.cadPunchSilhouette` / `cadDieSilhouette`, same as`nthe RUN canvas) to scale with the material thickness and the air-bend depth for the angle;`ntools without a DXF fall back to a generic outline from `heightInch`/`vdieOpeningInch`.`nNot yet ported from the previous view: metric display of lengths.
+CREATE BEND (2026-12-02) uses the Precision studio design from the designer`s`v10-gemini-precision/CreateBendLeftView.qml` (previous production view archived as`_archive/V7CreateBendLeftView.pre-designer-20261202.qml`). Its LIVE PREVIEW draws the realcatalog punch/die DXF outlines (`AppState.cadPunchSilhouette` / `cadDieSilhouette`, same asthe RUN canvas) to scale with the material thickness and the air-bend depth for the angle;tools without a DXF fall back to a generic outline from `heightInch`/`vdieOpeningInch`.Not yet ported from the previous view: metric display of lengths.
 
 `current/` renders the actual production popup components with simulated state.
 It is the exact visual reference and should not contain alternate designs.
@@ -29,19 +28,19 @@ list; select the new version button to open it.
 
 A candidate must replace only the modal it proposes. Every other selector must
 instantiate the corresponding production component directly rather than a
-detached approximation. Keep previews in the full `1366 × 768` production
+detached approximation. Keep previews in the full `1366 Ã— 768` production
 coordinate space; the Design Lab rail is an overlay and must not shift modal
 centering.
 
 The `Right panel` selector renders the complete production
-`ColumnRightView` at its native `462 × 668` geometry, including `LIVE REPORT`
+`ColumnRightView` at its native `462 Ã— 668` geometry, including `LIVE REPORT`
 and `USER CONTROLS` as one unit. Use it as the unchanged production reference
 when evaluating a right-panel candidate; proposals should remain isolated in
 their version folder until explicitly promoted.
 
 ## Create a candidate
 
-1. Compare against `current/`, then copy `v1/` to a new folder such as
+1. Compare against `current/`, then copy `v10/` to a new folder such as
 	`v2-specialist-name/`.
 2. Keep `PreviewScene.qml` as the entry point.
 3. Edit any QML inside that version folder without changing production QML.
@@ -62,6 +61,6 @@ executable during linking, rebuilds `prototype`, and opens the requested version
 
 Standard production geometry:
 
-- Operational: `950 × 600`
-- Critical: `850 × 500`
-- Notification: `550 × 300`
+- Operational: `950 Ã— 600`
+- Critical: `850 Ã— 500`
+- Notification: `550 Ã— 300`

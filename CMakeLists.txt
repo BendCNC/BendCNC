@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+﻿cmake_minimum_required(VERSION 3.16)
 # Customer-visible app version (dashboard, About). Bump for every published release.
 project(BendCNCQMLPrototype VERSION 26.11.30.1 LANGUAGES CXX)
 
@@ -219,32 +219,6 @@ qt_add_qml_module(prototype
         qml/ModalDesignerCanvasSource.qml
         qml/ActivatorProposalsView.qml
         qml/BendModeProposalsView.qml
-        qml/modal-previews/v5/ColumnRightView.qml
-        qml/modal-previews/v5/RamDroView.qml
-        qml/modal-previews/v5/RunLeftView.qml
-        qml/modal-previews/v5/ManualLeftView.qml
-        qml/modal-previews/v5/ThcLiveTuningPreview.qml
-        qml/modal-previews/v6/ColumnRightView.qml
-        qml/modal-previews/v6/RamDroView.qml
-        qml/modal-previews/v6/RunLeftView.qml
-        qml/modal-previews/v6/ManualLeftView.qml
-        qml/modal-previews/v6/V6BackGaugeLeftView.qml
-        qml/modal-previews/v6/V6ToolsLeftView.qml
-        qml/modal-previews/v6/CreateBendLeftView.qml
-        qml/modal-previews/v6/V6CreateBendLeftView.qml
-        qml/modal-previews/v6/ThcLiveTuningPreview.qml
-        qml/modal-previews/v7/ColumnRightView.qml
-        qml/modal-previews/v7/RamDroView.qml
-        qml/modal-previews/v7/RunLeftView.qml
-        qml/modal-previews/v7/ManualLeftView.qml
-        qml/modal-previews/v7/V6BackGaugeLeftView.qml
-        qml/modal-previews/v7/V6ToolsLeftView.qml
-        qml/modal-previews/v7/CreateBendLeftView.qml
-        qml/modal-previews/v7/V7CreateBendLeftView.qml
-        qml/modal-previews/v7/V7ProgramsLeftView.qml
-        qml/modal-previews/v7/V8SettingsLeftView.qml
-        qml/modal-previews/v7/PreviewScene.qml
-        qml/modal-previews/v7/ThcLiveTuningPreview.qml
         qml/modal-previews/v10/ColumnRightView.qml
         qml/modal-previews/v10/RamDroView.qml
         qml/modal-previews/v10/V6BackGaugeLeftView.qml
@@ -252,11 +226,8 @@ qt_add_qml_module(prototype
         qml/modal-previews/v10/V7CreateBendLeftView.qml
         qml/modal-previews/v10/V7ProgramsLeftView.qml
         qml/modal-previews/v10/V8SettingsLeftView.qml
+        qml/modal-previews/v10/ThcLiveTuningPreview.qml
         qml/modal-previews/current/PreviewScene.qml
-        qml/modal-previews/v1/PreviewScene.qml
-        qml/modal-previews/v1/OperationalPreview.qml
-        qml/modal-previews/v1/CriticalPreview.qml
-        qml/modal-previews/v1/NotificationPreview.qml
     RESOURCES
         # JS engine modules are imported via relative paths (import "core/.../X.js")
         # and must live in the same resource tree as the QML that imports them.
