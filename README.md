@@ -55,6 +55,8 @@ programming and simulation, and on Android tablets connected to the controller o
   lowers the target by 0.5 T** and each tap of the **right palm switch raises it by 0.5 T**
   (range 0.5–24 T). The new value also shows in the target field and takes effect live through
   `TH:TGT:<T>` (firmware r36e66+). A rejection (`{TH:TGT:REJECTED}`) does not end the hold.
+   Requires firmware r36e67+ for reliable short taps: the controller latches each palm press until a
+   status frame carrying it is written (r36e66 could drop taps between 300 ms frames under busy TX).
   This does not apply in Measure/Calibrate, RUN, or SEAT.
 - **Tool change TOUCH backoff** — 0.010 in (default, same as ADVANCE contact release) or
   0.100 in. Requires firmware 1.0.48 or newer.
