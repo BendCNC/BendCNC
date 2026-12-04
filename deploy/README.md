@@ -4,7 +4,8 @@ Builds the kiosk image: BendCNC Qt app connected to the BendCNC license server
 (license.bendcnc.com; register the machine once with an email, access
 terms are set by the server), the BendCNC press firmware v1.3 (`firmware/bendcnc-v1.3.bin`,
 built from BendCNC/machine-firmware env `v53_smooth_level`, SHA-256 `23298ce3…901720c`, banner
-`[BENDCNC v1.3]`) plus the original factory firmware v1.1 for rollback,
+`[BENDCNC v1.3]`) plus the original factory firmware v1.1 for rollback.
+Settings shows the installed firmware build (YY.MM.DD.N) only after the app flashes it; a fresh\nSD card has no flash record, so the controller's protocol version shows as `1.3 (build ?)` and\nthe current remote firmware is offered until it is installed from the app,
 Channel Bracket demo program, and the 3D sequence planner (`sequence-planner/` in the app
 bundle with Node 22 arm64 and shapely/numpy/networkx for Python 3.10). Requires Linux/WSL2 with Docker. For an unlicensed build run
 `LICENSING=OFF bash deploy/arm64/build-arm64.sh` (or set your own

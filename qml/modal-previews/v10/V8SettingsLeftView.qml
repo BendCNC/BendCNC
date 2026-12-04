@@ -1242,7 +1242,7 @@ Item {
                                             Text {
                                                 text: machineFirmwareBox.reportedVersion.length > 0
                                                     ? qsTr("INSTALLED: ") + (fw && String(fw.installedVersion || "").length > 0 ? String(fw.installedVersion)
-                                            : machineFirmwareBox.friendly("[LS-BEND " + machineFirmwareBox.reportedVersion + "]", machineFirmwareBox.reportedVersion))
+                                            : machineFirmwareBox.friendly("[LS-BEND " + machineFirmwareBox.reportedVersion + "]", machineFirmwareBox.reportedVersion) + qsTr(" (build ?)"))
                                                     : qsTr("INSTALLED: NOT REPORTED")
                                                 font.bold: true; font.pixelSize: 11; color: root.blue
                                             }

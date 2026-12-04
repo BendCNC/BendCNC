@@ -163,15 +163,12 @@ QtObject {
         return m ? m[1] : ""
     }
     readonly property string installedFirmwareNumber: firmwareNumber(machineControl ? machineControl.pressFirmwareVersion : "")
-    // Offered when the installed build is known to differ. A controller with no
-    // recorded install hash (e.g. fresh SD image) already reporting the same
-    // version is not asked to reinstall it.
+    // Offered whenever the installed build differs or is unknown (fresh SD
+    // image): every BendCNC build reports protocol "1.3", so that number
+    // cannot tell builds apart.
     readonly property bool machineUpdateAvailable: remoteFirmwareImage !== null
         && machineFirmware && !machineFirmware.busy
         && String(remoteFirmwareImage.sha256 || "") !== String(machineFirmware.appliedHash || "")
-        && !(String(machineFirmware.appliedHash || "").length === 0
-             && installedFirmwareNumber.length > 0
-             && installedFirmwareNumber === firmwareNumber(remoteFirmwareImage.expectedVersion || remoteFirmwareImage.version))
     property string lastLoggedUpdateKey: ""
     property string latestLog: "Ready"
     property bool machineConnected: offlineSimulationEnabled
@@ -206,11 +203,12 @@ QtObject {
         ? "READY_WITH_ALARM" : machineConnectionState
     readonly property string moduleToolbarState: moduleControllerAlarm
         ? "READY_WITH_ALARM" : moduleConnectionState
-    // Build version ("26.12.02.1") of the installed firmware; falls back to
-    // the protocol version the press reports when the build is unknown.
+    // Build version ("26.12.3.16") of the installed firmware; when this SD has
+    // no flash record it shows the protocol version marked as unknown build.
     readonly property string installedFirmwareLabel: machineFirmware && String(machineFirmware.installedVersion || "").length > 0
         ? String(machineFirmware.installedVersion)
-        : (machineControl ? String(machineControl.pressFirmwareVersion || "") : "")
+        : (machineControl && String(machineControl.pressFirmwareVersion || "").length > 0
+           ? String(machineControl.pressFirmwareVersion) + " (build ?)" : "")
     property string machineName: installedFirmwareLabel.length > 0
         ? installedFirmwareLabel : "LS-BEND"
     property string moduleName: machineControl && machineControl.moduleFirmwareVersion.length > 0

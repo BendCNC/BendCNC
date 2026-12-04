@@ -125,7 +125,7 @@ Item {
             wait(0)
             compare(state.machineToolbarState, "READY_WITH_ALARM")
             compare(state.moduleToolbarState, "READY_WITH_ALARM")
-            compare(state.machineName, "LS-BEND 1.1")
+            compare(state.machineName, "1.1 (build ?)")
             compare(state.moduleName, "BACK GAUGE 1.1BG")
         }
 

@@ -636,7 +636,7 @@ void MachineFirmwareBackend::pollStatus()
     if (m_appliedHash == QLatin1String("none"))
         m_appliedHash.clear();
     if (state == QLatin1String("SUCCEEDED")) {
-        static const QRegularExpression buildRe(QStringLiteral("(\\d{2}\\.\\d{2}\\.\\d{2}\\.\\d+)$"));
+        static const QRegularExpression buildRe(QStringLiteral("(\\d{2}\\.\\d{1,2}\\.\\d{1,2}\\.\\d+)$"));
         const QRegularExpressionMatch m = buildRe.match(s.value(QStringLiteral("MESSAGE")));
         m_installedVersion = m.hasMatch() ? m.captured(1) : QString();
     }
