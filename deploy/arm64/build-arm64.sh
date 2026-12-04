@@ -33,7 +33,7 @@ FW_SHA=c9c3564be37c300f864b8aab22a6ad2b7a9e9a20a95474504dadb6aaad0b8426
 cp "$FW" "$CTX/assets/firmware-catalog/original-v1.1.bin"
 # BendCNC press firmware (built from BendCNC/machine-firmware, env v53_smooth_level).
 BFW="$REPO/deploy/firmware/bendcnc-v1.3.bin"
-BFW_SHA=23298ce3d7ebcb986496b3e4cfc972769f51fb81787bd2b4e12966e9b901720c
+BFW_SHA=6418d28280f6b91365f8ed648737bfa509e37faa97d156629bc61098579962d5
 [[ $(sha256sum "$BFW" | cut -d' ' -f1) == "$BFW_SHA" ]] || { echo "bendcnc firmware hash mismatch" >&2; exit 2; }
 cp "$BFW" "$CTX/assets/firmware-catalog/bendcnc-v1.3.bin"
 cat > "$CTX/assets/firmware-catalog/firmware-catalog.json" <<EOF
@@ -41,9 +41,9 @@ cat > "$CTX/assets/firmware-catalog/firmware-catalog.json" <<EOF
 "description":"Factory v1.1 firmware","expectedVersion":"[LS-BEND v1.1]",
 "label":"original-v1.1","file":"original-v1.1.bin","sha256":"$FW_SHA",
 "size":$(stat -c %s "$FW"),"autoRollback":false},
-{"id":"current","kind":"current","title":"BENDCNC","version":"v1.3",
+{"id":"current","kind":"current","title":"BENDCNC","version":"26.12.3.16",
 "description":"BendCNC press firmware","expectedVersion":"[BENDCNC v1.3]",
-"label":"bendcnc-v1.3","file":"bendcnc-v1.3.bin","sha256":"$BFW_SHA",
+"label":"26.12.3.16","file":"bendcnc-v1.3.bin","sha256":"$BFW_SHA",
 "size":$(stat -c %s "$BFW"),"autoRollback":true}]}
 EOF
 find "$CTX" -type f \( -name '*.sh' -o -name 'Dockerfile*' -o -name 'bendcnc-*' \) ! -name '*.bin' -exec sed -i 's/\r$//' {} +

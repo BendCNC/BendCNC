@@ -249,16 +249,16 @@ if true; then
     install -o 0 -g 0 -m 0644 "$FLASHER/approved-original-v1.1.bin" "$DATA_MNT/bendcnc-firmware/approved-original-v1.1.bin"
 # BendCNC press firmware, offered in Settings > Machine firmware by any app
 # version (press catalog dir survives app installs/updates).
-BFW_SHA=23298ce3d7ebcb986496b3e4cfc972769f51fb81787bd2b4e12966e9b901720c
+BFW_SHA=6418d28280f6b91365f8ed648737bfa509e37faa97d156629bc61098579962d5
 [[ $(sha256sum "$FLASHER/bendcnc-v1.3.bin" | cut -d' ' -f1) == "$BFW_SHA" ]] || {
     echo "BendCNC firmware hash mismatch" >&2; exit 8; }
 FWCAT="$DATA_MNT/bendcnc-qt-state/firmware"
 install -d -o 1000 -g 1000 -m 0755 "$FWCAT"
 install -o 1000 -g 1000 -m 0644 "$FLASHER/bendcnc-v1.3.bin" "$FWCAT/bendcnc-v1.3.bin"
 cat > "$FWCAT/firmware-catalog.json" <<EOF
-{"schema":1,"images":[{"id":"current","kind":"current","title":"BENDCNC","version":"v1.3",
+{"schema":1,"images":[{"id":"current","kind":"current","title":"BENDCNC","version":"26.12.3.16",
 "description":"BendCNC press firmware","expectedVersion":"[BENDCNC v1.3]",
-"label":"bendcnc-v1.3","file":"bendcnc-v1.3.bin","sha256":"$BFW_SHA",
+"label":"26.12.3.16","file":"bendcnc-v1.3.bin","sha256":"$BFW_SHA",
 "size":$(stat -c %s "$FLASHER/bendcnc-v1.3.bin"),"autoRollback":true}]}
 EOF
 chown 1000:1000 "$FWCAT/firmware-catalog.json"
