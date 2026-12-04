@@ -313,7 +313,7 @@ void MachineFirmwareBackend::handleFirmwareInfo(QNetworkReply *reply)
     for (const QVariant &v : std::as_const(m_images)) {
         const QVariantMap m = v.toMap();
         if (m.value(QStringLiteral("sha256")).toString() == sha && m.value(QStringLiteral("verified")).toBool()) {
-            remoteDone(QStringLiteral("UP_TO_DATE"), tr("Latest firmware %1 is already on this machine.")
+            remoteDone(QStringLiteral("UP_TO_DATE"), tr("Latest firmware %1 is already downloaded; install it from its card below if the controller is not running it.")
                                                          .arg(meta.value(QStringLiteral("version")).toString()));
             return;
         }
