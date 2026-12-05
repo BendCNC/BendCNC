@@ -155,6 +155,11 @@ QtObject {
         for (var i = 0; images && i < images.length; i++)
             if (images[i].remote === true)
                 return images[i]
+        // Fresh SD: the image ships the current firmware locally, so the
+        // remote download dedups to it (UP_TO_DATE); still offer it.
+        for (var j = 0; images && j < images.length; j++)
+            if (String(images[j].kind) === "current" && images[j].verified !== false)
+                return images[j]
         return null
     }
     // "[LS-BENDCNC v1.3]" / "v1.3" -> "1.3"
