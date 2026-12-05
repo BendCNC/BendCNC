@@ -1,6 +1,6 @@
-﻿import QtQuick
+import QtQuick
 import QtTest
-import "../qml/modal-previews/v10" as Preview
+import "../qml/views/panels" as Preview
 
 TestCase {
     name: "ManualLeftPreviewTests"

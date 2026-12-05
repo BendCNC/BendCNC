@@ -269,7 +269,7 @@ int main(int argc, char *argv[])
     QString modalPreviewRoot;
 #ifdef BENDCNC_QML_SOURCE_DIR
     modalPreviewRoot = QDir(QStringLiteral(BENDCNC_QML_SOURCE_DIR))
-        .filePath(QStringLiteral("modal-previews"));
+        .filePath(QStringLiteral("views"));
 #endif
     ModalPreviewController modalPreviewController(&engine, modalPreviewRoot);
     engine.rootContext()->setContextProperty(
@@ -308,7 +308,7 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("machineFirmware"), &machineFirmware);
     engine.rootContext()->setContextProperty(
         QStringLiteral("bendcncModalPreviewVersion"),
-        modalPreviewVersion.isEmpty() ? QStringLiteral("current") : modalPreviewVersion);
+        modalPreviewVersion.isEmpty() ? QStringLiteral("panels") : modalPreviewVersion);
 
     // Validation on the press-brake computer must be unable to claim either
     // serial endpoint. The explicit offline flag substitutes null transports;

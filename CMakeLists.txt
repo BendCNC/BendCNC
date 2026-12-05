@@ -219,15 +219,14 @@ qt_add_qml_module(prototype
         qml/ModalDesignerCanvasSource.qml
         qml/ActivatorProposalsView.qml
         qml/BendModeProposalsView.qml
-        qml/modal-previews/v10/ColumnRightView.qml
-        qml/modal-previews/v10/RamDroView.qml
-        qml/modal-previews/v10/V6BackGaugeLeftView.qml
-        qml/modal-previews/v10/V6ToolsLeftView.qml
-        qml/modal-previews/v10/V7CreateBendLeftView.qml
-        qml/modal-previews/v10/V7ProgramsLeftView.qml
-        qml/modal-previews/v10/V8SettingsLeftView.qml
-        qml/modal-previews/v10/ThcLiveTuningPreview.qml
-        qml/modal-previews/current/PreviewScene.qml
+        qml/views/panels/ColumnRightView.qml
+        qml/views/panels/RamDroView.qml
+        qml/views/panels/V6BackGaugeLeftView.qml
+        qml/views/panels/V6ToolsLeftView.qml
+        qml/views/panels/V7CreateBendLeftView.qml
+        qml/views/panels/V7ProgramsLeftView.qml
+        qml/views/panels/V8SettingsLeftView.qml
+        qml/views/panels/ThcLiveTuningPreview.qml
     RESOURCES
         # JS engine modules are imported via relative paths (import "core/.../X.js")
         # and must live in the same resource tree as the QML that imports them.

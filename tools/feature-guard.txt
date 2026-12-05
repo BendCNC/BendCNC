@@ -1,4 +1,4 @@
-﻿# Feature regression guard: every line is  <file relative to qt/> | <literal text that must exist>
+# Feature regression guard: every line is  <file relative to qt/> | <literal text that must exist>
 # The prototype build FAILS if any marker is missing, so a stale or partially
 # reverted file cannot be compiled or deployed silently. When a feature is
 # intentionally removed, delete its line here in the same commit.
@@ -30,8 +30,8 @@ qml/AppState.qml | unfoldGaugeIn:
 # Manual speed editable when ENABLED
 qml/AppState.qml | manualModeState === "ENABLED"
 # Load tower smoothing (EMA + hysteresis)
-qml/modal-previews/v10/RamDroView.qml | 0.35
+qml/views/panels/RamDroView.qml | 0.35
 # Machine firmware dropdown and Fusion add-in (CAD PC) pairing
-qml/modal-previews/v10/V8SettingsLeftView.qml | machine-firmware-dropdown
-qml/modal-previews/v10/V8SettingsLeftView.qml | Fusion Add-in Pairing
+qml/views/panels/V8SettingsLeftView.qml | machine-firmware-dropdown
+qml/views/panels/V8SettingsLeftView.qml | Fusion Add-in Pairing
 src/MachineFirmwareBackend.cpp | modifiedMs

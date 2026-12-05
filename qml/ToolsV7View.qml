@@ -1,5 +1,5 @@
 import QtQuick
-import "modal-previews/v10" as V10
+import "views/panels" as V10
 
 // Production TOOLS tab: renders the v7 designer panel; edits persist through dataStore.
 FocusScope {

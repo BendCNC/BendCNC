@@ -1,5 +1,5 @@
 import QtQuick
-import "modal-previews/v10" as V10
+import "views/panels" as V10
 
 // Production BACK GAUGE tab: renders the promoted V5 precision panel and keeps
 // (now maintained in v6) and keeps the production safety lifecycle (jog release on focus loss/destruction and

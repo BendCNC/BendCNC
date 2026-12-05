@@ -1,7 +1,7 @@
-﻿import QtQuick
+import QtQuick
 import QtTest
 import "../qml" as Production
-import "../qml/modal-previews/v10" as Preview
+import "../qml/views/panels" as Preview
 
 Item {
     id: testSurface

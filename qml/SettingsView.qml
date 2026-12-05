@@ -1,5 +1,5 @@
 import QtQuick
-import "modal-previews/v10" as V10
+import "views/panels" as V10
 
 // Production SETTINGS tab: renders the v8 designer settings panel bound to the live AppState.
 Item {

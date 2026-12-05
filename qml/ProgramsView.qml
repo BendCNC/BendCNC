@@ -1,5 +1,5 @@
 import QtQuick
-import "modal-previews/v10" as V10
+import "views/panels" as V10
 
 // Production PROGRAMS tab: program library (folders, sort, search, open in RUN).
 FocusScope {

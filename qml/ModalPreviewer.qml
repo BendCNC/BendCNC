@@ -72,7 +72,7 @@ ApplicationWindow {
     Loader {
         id: versionLoader
         anchors.fill: parent
-        source: "modal-previews/" + window.previewVersion
+        source: "views/" + window.previewVersion
             + "/PreviewScene.qml?revision=" + window.reloadRevision
         onStatusChanged: {
             if (status === Loader.Null) {
@@ -580,7 +580,7 @@ ApplicationWindow {
                 font.bold: true
             }
             Text {
-                text: qsTr("Expected folder: qml/modal-previews/%1").arg(window.previewVersion)
+                text: qsTr("Expected folder: qml/views/%1").arg(window.previewVersion)
                 color: "#232323"
                 font.pixelSize: 18
             }
