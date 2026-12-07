@@ -1,0 +1,11 @@
+build*/
+*.user
+.vscode/
+.qtcreator/
+*.log
+
+# test captures/logs
+/*.png
+/*-err.txt
+mcbt*.txt
+*-offscreen*.png

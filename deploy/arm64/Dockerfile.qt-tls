@@ -1,0 +1,23 @@
+# Upgrades an existing cached Qt ARM64 image (built before the OpenSSL TLS
+# backend was added to Dockerfile) without rebuilding Qt. Same step as the
+# end of the qt-runtime-build stage in Dockerfile.
+ARG QT_ARM_IMAGE=bendcnc/qt-arm64:6.11.2
+FROM ${QT_ARM_IMAGE}
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libssl-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && cmake -S /qt-src/qtbase -B /tmp/qtbase-tls -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/qt \
+        -DQT_BUILD_EXAMPLES=OFF -DQT_BUILD_TESTS=OFF \
+        -DFEATURE_eglfs=ON -DFEATURE_wayland_client=ON -DFEATURE_xcb=OFF -DFEATURE_opengl=ON \
+        -DFEATURE_openssl=ON -DFEATURE_openssl_runtime=ON \
+    && cmake --build /tmp/qtbase-tls --parallel 12 --target Network QTlsBackendOpenSSLPlugin
+# Separate layer so the slow emulated build above stays cached. The per-module
+# install scripts install real headers (not build-tree forwarders).
+RUN cmake -P /tmp/qtbase-tls/src/network/cmake_install.cmake \
+    && cmake -P /tmp/qtbase-tls/src/plugins/tls/openssl/cmake_install.cmake \
+    && grep -q "QT_FEATURE_ssl 1" /opt/qt/include/QtNetwork/qtnetwork-config.h \
+    && test -f /opt/qt/include/QtNetwork/QSslPreSharedKeyAuthenticator \
+    && ! grep -rlq "^#include \"/qt-src/" /opt/qt/include/QtNetwork \
+    && test -f /opt/qt/plugins/tls/libqopensslbackend.so \
+    && rm -rf /tmp/qtbase-tls
