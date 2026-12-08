@@ -30,6 +30,8 @@ case "${1:-}" in
         ;;
     run)
         verify
+        # Readable tooling catalog for the CAD add-in (published by the app; /data is root-owned).
+        install -d -o cnc -g cnc -m 0755 /data/bendcnc-unfold /data/bendcnc-unfold/viewer || true
         rm -f "$TAR"
         if ! zstd -q -d -f "$BUNDLE" -o "$TAR"; then
             status FAILED "$VERSION" "Bundle decompression failed"; exit 4
