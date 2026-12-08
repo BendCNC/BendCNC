@@ -68,6 +68,9 @@ rm -f "$DATA_MNT/bendcnc-qt/runtime/usr/lib/aarch64-linux-gnu/libgbm.so.1" \
     "$DATA_MNT/bendcnc-qt/runtime/usr/lib/aarch64-linux-gnu/libgbm.so.1.0.0"
 chown -R 1000:1000 "$DATA_MNT/bendcnc-qt" "$DATA_MNT/bendcnc-qt-state"
 chmod 0755 "$DATA_MNT/bendcnc-qt/prototype"
+# The app publishes the readable tooling catalog here for the CAD add-in
+# (`get tooling.json` in bendcnc-import-shell); /data itself is root-owned.
+install -d -o 1000 -g 1000 -m 0755 "$DATA_MNT/bendcnc-unfold" "$DATA_MNT/bendcnc-unfold/viewer"
 
 # Overlay sources live on a Windows bind mount where everything reads as 0777.
 # `cp -a` propagated that onto system dirs (/etc/sudoers.d, /usr, ...), which

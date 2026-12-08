@@ -167,6 +167,52 @@ public:
 };
 #endif
 
+// Press files read by the CAD add-in over the `bendimport` account
+// (deploy/arm64/bendcnc-import-shell): the tooling catalog in
+// /data/bendcnc-unfold/viewer and materials/settings in the data folder.
+// A fresh image only has the protected catalog bundled with the planner and
+// keeps factory defaults in qrc, so publish readable copies at startup.
+void publishCadAddinData(const FileIo &fileIo)
+{
+#ifdef Q_OS_LINUX
+    if (!QFileInfo(QStringLiteral("/data")).isDir())
+        return;
+    for (const QString name : {QStringLiteral("materials.json"), QStringLiteral("local-settings.json")}) {
+        const QString target = fileIo.storageFilePath(name);
+        if (QFile::exists(target))
+            continue;
+        QFile source(QStringLiteral(":/qt/qml/BendCNCPrototype/qml/data/current/") + name);
+        if (source.open(QIODevice::ReadOnly) && fileIo.write(target, QString::fromUtf8(source.readAll())))
+            qInfo("CAD-DATA seeded %s", qPrintable(target));
+    }
+    const QString viewer = QStringLiteral("/data/bendcnc-unfold/viewer");
+    if (!QDir().mkpath(viewer)) {
+        qWarning("CAD-DATA %s not writable; CAD add-in cannot read press tooling", qPrintable(viewer));
+        return;
+    }
+    const QString bundled = QCoreApplication::applicationDirPath() + QStringLiteral("/sequence-planner/viewer/");
+    for (const QString name : {QStringLiteral("tooling.json"), QStringLiteral("fingers.json")}) {
+        QFile source(bundled + name + QStringLiteral(".bct"));
+        if (!source.open(QIODevice::ReadOnly))
+            continue;
+        const QByteArray plain = FileIo::unprotectCatalog(source.readAll());
+        const QString target = viewer + QLatin1Char('/') + name;
+        QFile current(target);
+        if (plain.isEmpty() || (current.open(QIODevice::ReadOnly) && current.readAll() == plain))
+            continue;
+        current.close();
+        QSaveFile out(target);
+        if (out.open(QIODevice::WriteOnly) && out.write(plain) == plain.size() && out.commit()) {
+            QFile::setPermissions(target, QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                                              | QFileDevice::ReadGroup | QFileDevice::ReadOther);
+            qInfo("CAD-DATA published %s", qPrintable(target));
+        }
+    }
+#else
+    Q_UNUSED(fileIo);
+#endif
+}
+
 } // namespace
 
 int main(int argc, char *argv[])
@@ -327,6 +373,8 @@ int main(int argc, char *argv[])
     // atomic and backup-guarded. Pure-QML XMLHttpRequest cannot create new files.
     static FileIo fileIo;
     engine.rootContext()->setContextProperty(QStringLiteral("fileIo"), &fileIo);
+    if (!offlineValidation)
+        publishCadAddinData(fileIo);
     DisplaySleepController displaySleepController;
     engine.rootContext()->setContextProperty(QStringLiteral("displaySleepController"),
                                              &displaySleepController);
