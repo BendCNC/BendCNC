@@ -21,22 +21,44 @@ header strip (`LayoutMetrics.tabOrder`). Design notes and data format:
 
 | Property | Meaning |
 |----------|---------|
-| `filterMode`, `filterFolder` | `"all"`, `"unfiled"` or `"folder"` + folder name |
+| `filterMode`, `filterFolder` | `"all"`, `"unfiled"` or `"folder"` + folder path (the folder filter includes its subfolders) |
+| `canAddSubfolder` | A real folder is selected and is below `appState.programFolderMaxDepth` |
 | `searchText` | Case-insensitive name filter |
 | `sortKey`, `sortDescending` | Persisted via `appState.persistLocalSetting` |
 | `pickedIndex` | Index into `appState.programs` of the highlighted row |
 | `rows` | Filtered + sorted view model |
-| `railEntries` | Folder rail model with counts |
+| `railEntries` | Folder rail model in tree order: `mode`, `folder` (path), `label` (leaf), `depth`, `count` (includes subfolders) |
 | `canEdit`, `busyReason` | From `appState.programLibraryBusyReason()` |
 
 Functions: `selectFilter`, `chooseSort`, `openPicked`, `renamePicked`,
-`duplicatePicked`, `deletePicked`, `movePickedTo`, `newFolder`,
-`renameSelectedFolder`, `deleteSelectedFolder`.
+`duplicatePicked`, `deletePicked`, `movePickedTo`, `newFolder(thenMovePicked, parentPath)`,
+`renameSelectedFolder`, `deleteSelectedFolder`, `folderDisplay(path)`.
+
+## Subfolders
+
+- A folder is a path: `"Customer/Project A"` is subfolder `Project A` of
+  `Customer`. Programs store the path in `program.folder`; `programFolders`
+  (local setting) stores paths. Existing one-level data needs no migration.
+- Each name is at most 32 characters and cannot contain `/`. Nesting is
+  limited to `programFolderMaxDepth` (4) levels.
+- Rail: **NEW** creates a top-level folder; **NEW SUBFOLDER** creates one
+  inside the selected folder. Subfolders are indented under their parent.
+- **RENAME** edits only the selected folder's own name; its subfolders and
+  programs follow automatically.
+- **DELETE** removes the folder and all its subfolders. Their programs move up
+  to the parent folder (UNFILED for a top-level folder); no program is deleted.
+- MOVE TO FOLDER lists the tree; its NEW FOLDER button creates inside the
+  folder currently selected in the rail.
+- AppState helpers: `programFolderPath`, `programFolderSegments`,
+  `programFolderParent`, `programFolderLeaf`, `programFolderDepth`,
+  `programFolderWithin`, `programFolderRebase`;
+  `createProgramFolder(name, parentPath)`, `renameProgramFolder(path, newName)`,
+  `deleteProgramFolder(path)`.
 
 ## Object names (tests / automation)
 
 `programs-search`, `programs-sort-<name|created|updated|bends>`,
-`programs-new-folder`, `programs-list`, `programs-row-<index>`,
+`programs-new-folder`, `programs-new-subfolder`, `programs-list`, `programs-row-<index>`,
 `programs-open-run`, `programs-rename`, `programs-move`, `programs-duplicate`,
 `programs-delete`, `programs-move-picker`. Header tab: `left-tab-7`.
 

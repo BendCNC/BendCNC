@@ -3857,11 +3857,72 @@ QtObject {
             || programTimestamp()
     }
 
+    // Folders are paths: "Customer/Project" is subfolder Project of Customer.
+    readonly property string programFolderSeparator: "/"
+    readonly property int programFolderMaxDepth: 4
+    readonly property int programFolderMaxNameLength: 32
+
+    // Trims every segment and drops empty ones: " A // B " -> "A/B".
+    function programFolderPath(value) {
+        var parts = String(value === null || value === undefined ? "" : value).split(programFolderSeparator)
+        var out = []
+        for (var i = 0; i < parts.length; i++) {
+            var part = parts[i].trim()
+            if (part.length > 0)
+                out.push(part)
+        }
+        return out.join(programFolderSeparator)
+    }
+
+    function programFolderSegments(path) {
+        var normalized = programFolderPath(path)
+        return normalized.length > 0 ? normalized.split(programFolderSeparator) : []
+    }
+
+    function programFolderParent(path) {
+        var segments = programFolderSegments(path)
+        segments.pop()
+        return segments.join(programFolderSeparator)
+    }
+
+    function programFolderLeaf(path) {
+        var segments = programFolderSegments(path)
+        return segments.length > 0 ? segments[segments.length - 1] : ""
+    }
+
+    function programFolderDepth(path) {
+        return programFolderSegments(path).length
+    }
+
+    // True when path is folder itself or lies anywhere below it.
+    function programFolderWithin(path, folder) {
+        var p = programFolderPath(path).toLowerCase()
+        var f = programFolderPath(folder).toLowerCase()
+        return f.length > 0 && (p === f || p.indexOf(f + programFolderSeparator) === 0)
+    }
+
+    // Replaces the folder prefix of path (folder itself or a descendant).
+    function programFolderRebase(path, fromFolder, toFolder) {
+        var p = programFolderPath(path)
+        var fromLength = programFolderPath(fromFolder).length
+        return programFolderPath(toFolder + p.slice(fromLength))
+    }
+
+    function programFolderNameError(name) {
+        if (name.length === 0)
+            return "Folder name is empty."
+        if (name.indexOf(programFolderSeparator) >= 0)
+            return "Folder name cannot contain \"/\"."
+        if (name.length > programFolderMaxNameLength)
+            return "Folder name is longer than " + programFolderMaxNameLength + " characters."
+        return ""
+    }
+
     function normalizedProgramFolders(list) {
         var out = []
         var seen = ({})
         for (var i = 0; list && i < list.length; i++) {
-            var name = String(list[i] === null || list[i] === undefined ? "" : list[i]).trim()
+            var name = programFolderPath(list[i])
             var key = name.toLowerCase()
             if (name.length === 0 || seen[key])
                 continue
@@ -3871,14 +3932,33 @@ QtObject {
         return out
     }
 
-    // Stored folders plus any folder referenced by a program, A-Z.
+    function compareProgramFolders(a, b) {
+        var left = programFolderSegments(a)
+        var right = programFolderSegments(b)
+        for (var i = 0; i < Math.min(left.length, right.length); i++) {
+            var l = left[i].toLowerCase()
+            var r = right[i].toLowerCase()
+            if (l !== r)
+                return l < r ? -1 : 1
+        }
+        return left.length - right.length
+    }
+
+    // Stored folders, folders referenced by programs and all their parents,
+    // in tree order (each parent directly followed by its subfolders, A-Z).
     function programFolderNames() {
         var merged = programFolders.slice(0)
         for (var i = 0; i < programs.length; i++)
             merged.push(programs[i] ? programs[i].folder : "")
-        merged = normalizedProgramFolders(merged)
-        merged.sort(function(a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : (a.toLowerCase() > b.toLowerCase() ? 1 : 0) })
-        return merged
+        var withParents = []
+        for (var m = 0; m < merged.length; m++) {
+            var segments = programFolderSegments(merged[m])
+            for (var s = 1; s <= segments.length; s++)
+                withParents.push(segments.slice(0, s).join(programFolderSeparator))
+        }
+        var names = normalizedProgramFolders(withParents)
+        names.sort(compareProgramFolders)
+        return names
     }
 
     function programLibraryBusyReason() {
@@ -4063,7 +4143,7 @@ QtObject {
     }
 
     function programFolderExists(name) {
-        var key = String(name || "").trim().toLowerCase()
+        var key = programFolderPath(name).toLowerCase()
         var names = programFolderNames()
         for (var i = 0; i < names.length; i++) {
             if (names[i].toLowerCase() === key)
@@ -4072,12 +4152,18 @@ QtObject {
         return false
     }
 
-    function createProgramFolder(name) {
-        var folder = String(name || "").trim()
-        if (folder.length === 0)
-            return programLibraryResult(false, "Folder name is empty.")
-        if (folder.length > 32)
-            return programLibraryResult(false, "Folder name is longer than 32 characters.")
+    // name is a single folder name; parentPath (optional) makes it a subfolder.
+    function createProgramFolder(name, parentPath) {
+        var leaf = String(name || "").trim()
+        var parent = programFolderPath(parentPath)
+        var nameError = programFolderNameError(leaf)
+        if (nameError.length > 0)
+            return programLibraryResult(false, nameError)
+        if (parent.length > 0 && !programFolderExists(parent))
+            return programLibraryResult(false, "Parent folder not found.")
+        if (programFolderDepth(parent) + 1 > programFolderMaxDepth)
+            return programLibraryResult(false, "Folders can be nested at most " + programFolderMaxDepth + " levels deep.")
+        var folder = programFolderPath(parent.length > 0 ? parent + programFolderSeparator + leaf : leaf)
         if (programFolderExists(folder))
             return programLibraryResult(false, "Folder already exists.")
         storeProgramFolders(programFolders.concat([folder]))
@@ -4085,67 +4171,74 @@ QtObject {
         return programLibraryResult(true, "", { name: folder })
     }
 
-    function renameProgramFolder(oldName, newName) {
+    // Renames the last segment of oldPath; its subfolders and programs follow.
+    function renameProgramFolder(oldPath, newName) {
         var busy = programLibraryBusyReason()
         if (busy.length > 0)
             return programLibraryResult(false, busy)
-        var from = String(oldName || "").trim()
-        var to = String(newName || "").trim()
+        var from = programFolderPath(oldPath)
+        var leaf = String(newName || "").trim()
         if (from.length === 0 || !programFolderExists(from))
             return programLibraryResult(false, "Folder not found.")
-        if (to.length === 0)
-            return programLibraryResult(false, "Folder name is empty.")
-        if (to.length > 32)
-            return programLibraryResult(false, "Folder name is longer than 32 characters.")
+        var nameError = programFolderNameError(leaf)
+        if (nameError.length > 0)
+            return programLibraryResult(false, nameError)
+        var parent = programFolderParent(from)
+        var to = programFolderPath(parent.length > 0 ? parent + programFolderSeparator + leaf : leaf)
         if (to.toLowerCase() !== from.toLowerCase() && programFolderExists(to))
             return programLibraryResult(false, "Folder already exists.")
         var nextPrograms = programs.slice(0)
         var moved = 0
         for (var i = 0; i < nextPrograms.length; i++) {
-            if (String(nextPrograms[i] && nextPrograms[i].folder || "").trim().toLowerCase() === from.toLowerCase()) {
-                nextPrograms[i] = Object.assign({}, nextPrograms[i], { folder: to })
+            var current = nextPrograms[i] ? nextPrograms[i].folder : ""
+            if (programFolderWithin(current, from)) {
+                nextPrograms[i] = Object.assign({}, nextPrograms[i], { folder: programFolderRebase(current, from, to) })
                 moved++
             }
         }
         if (moved > 0 && !commitProgramLibrary(nextPrograms))
             return programLibraryResult(false, "Could not write programs.json.")
-        var nextFolders = []
-        for (var f = 0; f < programFolders.length; f++) {
-            if (programFolders[f].toLowerCase() !== from.toLowerCase())
-                nextFolders.push(programFolders[f])
+        // Keep implicit parents explicit so empty folders survive the rename.
+        var nextFolders = programFolderNames()
+        for (var f = 0; f < nextFolders.length; f++) {
+            if (programFolderWithin(nextFolders[f], from))
+                nextFolders[f] = programFolderRebase(nextFolders[f], from, to)
         }
-        nextFolders.push(to)
         storeProgramFolders(nextFolders)
         log("PROGRAMS", "Folder renamed: " + from + " -> " + to + " (" + moved + " programs)")
         return programLibraryResult(true, "", { name: to, moved: moved })
     }
 
-    // Programs are never deleted with their folder; they become unfiled.
+    // Deletes the folder and its subfolders. Programs are never deleted with
+    // a folder; they move up to the parent folder (UNFILED at top level).
     function deleteProgramFolder(name) {
         var busy = programLibraryBusyReason()
         if (busy.length > 0)
             return programLibraryResult(false, busy)
-        var folder = String(name || "").trim()
+        var folder = programFolderPath(name)
         if (folder.length === 0 || !programFolderExists(folder))
             return programLibraryResult(false, "Folder not found.")
+        var parent = programFolderParent(folder)
         var nextPrograms = programs.slice(0)
         var moved = 0
         for (var i = 0; i < nextPrograms.length; i++) {
-            if (String(nextPrograms[i] && nextPrograms[i].folder || "").trim().toLowerCase() === folder.toLowerCase()) {
-                nextPrograms[i] = Object.assign({}, nextPrograms[i], { folder: "" })
+            if (programFolderWithin(nextPrograms[i] ? nextPrograms[i].folder : "", folder)) {
+                nextPrograms[i] = Object.assign({}, nextPrograms[i], { folder: parent })
                 moved++
             }
         }
         if (moved > 0 && !commitProgramLibrary(nextPrograms))
             return programLibraryResult(false, "Could not write programs.json.")
+        var known = programFolderNames()
         var nextFolders = []
-        for (var f = 0; f < programFolders.length; f++) {
-            if (programFolders[f].toLowerCase() !== folder.toLowerCase())
-                nextFolders.push(programFolders[f])
+        for (var f = 0; f < known.length; f++) {
+            if (!programFolderWithin(known[f], folder))
+                nextFolders.push(known[f])
         }
         storeProgramFolders(nextFolders)
-        log("PROGRAMS", "Folder deleted: " + folder + " (" + moved + " programs unfiled)")
-        return programLibraryResult(true, "", { moved: moved })
+        log("PROGRAMS", "Folder deleted: " + folder + " (" + moved + " programs moved to "
+            + (parent.length > 0 ? parent : "(unfiled)") + ")")
+        return programLibraryResult(true, "", { moved: moved, parent: parent })
     }
 
     // Organizational only: does not change the program's updatedAt.
@@ -4155,7 +4248,7 @@ QtObject {
             return programLibraryResult(false, busy)
         if (index < 0 || index >= programs.length)
             return programLibraryResult(false, "Program not found.")
-        var folder = String(folderName || "").trim()
+        var folder = programFolderPath(folderName)
         if (folder.length > 0 && !programFolderExists(folder))
             return programLibraryResult(false, "Folder not found.")
         var nextPrograms = programs.slice(0)

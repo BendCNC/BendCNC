@@ -89,7 +89,54 @@ Item {
             compare(state.programFolderNames(), [])
         }
 
-        function test_folderReferencedOnlyByProgramIsListed() {
+        function test_subfolderLifecycle() {
+        verify(state.createProgramFolder("Customer").ok)
+        let sub = state.createProgramFolder(" Project A ", "Customer")
+        verify(sub.ok)
+        compare(sub.name, "Customer/Project A")
+        verify(!state.createProgramFolder("project a", "customer").ok, "case-insensitive duplicate")
+        verify(!state.createProgramFolder("X/Y").ok, "slash rejected in a name")
+        verify(!state.createProgramFolder("Z", "Missing").ok, "parent must exist")
+        verify(state.createProgramFolder("Zeta").ok)
+        compare(state.programFolderNames(), ["Customer", "Customer/Project A", "Zeta"])
+
+        verify(state.moveProgramToFolder(0, "Customer/Project A").ok)
+        verify(state.moveProgramToFolder(1, "Customer").ok)
+
+        let renamed = state.renameProgramFolder("Customer", "Client")
+        verify(renamed.ok)
+        compare(renamed.name, "Client")
+        compare(state.programs[0].folder, "Client/Project A", "subfolder programs follow the rename")
+        compare(state.programs[1].folder, "Client")
+        compare(state.programFolderNames(), ["Client", "Client/Project A", "Zeta"])
+
+        verify(state.renameProgramFolder("Client/Project A", "Job 7").ok)
+        compare(state.programs[0].folder, "Client/Job 7")
+
+        let removed = state.deleteProgramFolder("Client/Job 7")
+        verify(removed.ok)
+        compare(state.programs[0].folder, "Client", "programs move up to the parent")
+        compare(state.programFolderNames(), ["Client", "Zeta"])
+
+        verify(state.createProgramFolder("Deep", "Client").ok)
+        verify(state.moveProgramToFolder(0, "Client/Deep").ok)
+        verify(state.deleteProgramFolder("Client").ok)
+        compare(state.programs[0].folder, "", "top-level delete unfiles the whole subtree")
+        compare(state.programs.length, 3)
+        compare(state.programFolderNames(), ["Zeta"])
+    }
+
+    function test_subfolderDepthLimit() {
+        let path = ""
+        for (let i = 0; i < state.programFolderMaxDepth; i++) {
+            let r = state.createProgramFolder("L" + i, path)
+            verify(r.ok)
+            path = r.name
+        }
+        verify(!state.createProgramFolder("TooDeep", path).ok)
+    }
+
+    function test_folderReferencedOnlyByProgramIsListed() {
             let next = state.programs.slice(0)
             next[2] = Object.assign({}, next[2], { folder: "Imported" })
             state.programs = next

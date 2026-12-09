@@ -6,8 +6,10 @@ import QtQuick.Controls.Basic
 //
 // 1. Library deck: program count, name search and sort chips
 //    (NAME / CREATED / UPDATED / BENDS; tap the active chip to flip direction).
-// 2. Folder rail: ALL PROGRAMS, UNFILED and the operator's one-level folders
-//    with live counts; create, rename and delete folders.
+// 2. Folder rail: ALL PROGRAMS, UNFILED and the operator's folder tree
+//    (subfolders indented, up to AppState.programFolderMaxDepth levels) with
+//    live counts that include subfolders; create folders and subfolders,
+//    rename and delete them. A folder filter also lists its subfolders' programs.
 // 3. Program list: name, folder, origin, compatibility badge, bend count and
 //    created / updated dates. The program loaded in RUN carries an IN RUN tag.
 // 4. Action hub: OPEN IN RUN, RENAME, MOVE TO FOLDER, DUPLICATE, DELETE.
@@ -68,41 +70,59 @@ Item {
                                          ? programsList[pickedIndex] : null
     readonly property string pickedName: pickedProgram ? String(pickedProgram.name || "") : ""
     readonly property bool realFolderSelected: filterMode === "folder" && filterFolder.length > 0
+    readonly property bool canAddSubfolder: realFolderSelected && appState !== null
+        && appState.programFolderDepth(filterFolder) < appState.programFolderMaxDepth
 
+    // "A/B" -> "A › B" for display.
+    function folderDisplay(path) {
+        return String(path || "").split("/").join(" \u203A ")
+    }
+
+    // Folder counts include every program in the folder's subfolders.
     readonly property var folderCounts: {
         var counts = { all: programsList.length, unfiled: 0, folders: ({}) }
         for (var i = 0; i < programsList.length; i++) {
-            var folder = String(programsList[i] && programsList[i].folder || "").trim().toLowerCase()
-            if (folder.length === 0)
+            var segments = String(programsList[i] && programsList[i].folder || "").split("/")
+            var path = []
+            for (var s = 0; s < segments.length; s++) {
+                var part = segments[s].trim()
+                if (part.length === 0)
+                    continue
+                path.push(part.toLowerCase())
+                var key = path.join("/")
+                counts.folders[key] = (counts.folders[key] || 0) + 1
+            }
+            if (path.length === 0)
                 counts.unfiled++
-            else
-                counts.folders[folder] = (counts.folders[folder] || 0) + 1
         }
         return counts
     }
 
     readonly property var railEntries: {
         var entries = [
-            { mode: "all", folder: "", label: qsTr("ALL PROGRAMS"), count: folderCounts.all },
-            { mode: "unfiled", folder: "", label: qsTr("UNFILED"), count: folderCounts.unfiled }
+            { mode: "all", folder: "", label: qsTr("ALL PROGRAMS"), depth: 0, count: folderCounts.all },
+            { mode: "unfiled", folder: "", label: qsTr("UNFILED"), depth: 0, count: folderCounts.unfiled }
         ]
         for (var i = 0; i < folderList.length; i++)
-            entries.push({ mode: "folder", folder: folderList[i], label: folderList[i],
+            entries.push({ mode: "folder", folder: folderList[i],
+                           label: appState.programFolderLeaf(folderList[i]),
+                           depth: appState.programFolderDepth(folderList[i]) - 1,
                            count: folderCounts.folders[folderList[i].toLowerCase()] || 0 })
         return entries
     }
 
     readonly property var rows: {
         var out = []
+        if (!appState)
+            return out
         var query = searchText.trim().toLowerCase()
-        var wantedFolder = filterFolder.toLowerCase()
         for (var i = 0; i < programsList.length; i++) {
             var program = programsList[i] || {}
             var name = String(program.name || "")
-            var folder = String(program.folder || "").trim()
+            var folder = appState.programFolderPath(program.folder)
             if (filterMode === "unfiled" && folder.length > 0)
                 continue
-            if (filterMode === "folder" && folder.toLowerCase() !== wantedFolder)
+            if (filterMode === "folder" && !appState.programFolderWithin(folder, filterFolder))
                 continue
             if (query.length > 0 && name.toLowerCase().indexOf(query) < 0)
                 continue
@@ -285,15 +305,18 @@ Item {
         if (!canEdit || !pickedProgram)
             return
         report(appState.moveProgramToFolder(pickedIndex, folder),
-               folder.length > 0 ? qsTr("Moved to %1").arg(folder) : qsTr("Moved to UNFILED"))
+               folder.length > 0 ? qsTr("Moved to %1").arg(folderDisplay(folder)) : qsTr("Moved to UNFILED"))
     }
 
-    function newFolder(thenMovePicked) {
+    // parentPath empty = top-level folder.
+    function newFolder(thenMovePicked, parentPath) {
         if (!appState)
             return
         var index = pickedIndex
-        openTextInput(qsTr("NEW FOLDER"), "", function(value) {
-            var result = root.appState.createProgramFolder(value)
+        var parent = String(parentPath || "")
+        var title = parent.length > 0 ? qsTr("NEW SUBFOLDER IN %1").arg(folderDisplay(parent)) : qsTr("NEW FOLDER")
+        openTextInput(title, "", function(value) {
+            var result = root.appState.createProgramFolder(value, parent)
             if (!root.report(result, qsTr("Folder created")))
                 return
             if (thenMovePicked && index === root.pickedIndex)
@@ -307,7 +330,7 @@ Item {
         if (!canEdit || !realFolderSelected)
             return
         var folder = filterFolder
-        openTextInput(qsTr("RENAME FOLDER"), folder, function(value) {
+        openTextInput(qsTr("RENAME FOLDER"), appState.programFolderLeaf(folder), function(value) {
             var result = root.appState.renameProgramFolder(folder, value)
             if (root.report(result, qsTr("Folder renamed")))
                 root.selectFilter("folder", result.name)
@@ -319,12 +342,25 @@ Item {
             return
         var folder = filterFolder
         var count = folderCounts.folders[folder.toLowerCase()] || 0
-        appState.showConfirmation(qsTr("DELETE FOLDER"),
-                                  qsTr("Delete folder \"%1\"?\n%2 program(s) will move to UNFILED. No program will be deleted.")
-                                      .arg(folder).arg(count),
-                                  function() {
-            if (root.report(root.appState.deleteProgramFolder(folder), qsTr("Folder deleted")))
-                root.selectFilter("all", "")
+        var parent = appState.programFolderParent(folder)
+        var subfolders = 0
+        for (var i = 0; i < folderList.length; i++) {
+            if (folderList[i].toLowerCase().indexOf(folder.toLowerCase() + "/") === 0)
+                subfolders++
+        }
+        var target = parent.length > 0 ? folderDisplay(parent) : qsTr("UNFILED")
+        var body = subfolders > 0
+            ? qsTr("Delete folder \"%1\" and its %2 subfolder(s)?\n%3 program(s) will move to %4. No program will be deleted.")
+                  .arg(folderDisplay(folder)).arg(subfolders).arg(count).arg(target)
+            : qsTr("Delete folder \"%1\"?\n%2 program(s) will move to %3. No program will be deleted.")
+                  .arg(folderDisplay(folder)).arg(count).arg(target)
+        appState.showConfirmation(qsTr("DELETE FOLDER"), body, function() {
+            if (root.report(root.appState.deleteProgramFolder(folder), qsTr("Folder deleted"))) {
+                if (parent.length > 0)
+                    root.selectFilter("folder", parent)
+                else
+                    root.selectFilter("all", "")
+            }
         }, null)
     }
 
@@ -613,7 +649,7 @@ Item {
                 }
                 Text { text: qsTr("NEW"); font.pixelSize: 11; font.bold: true; color: "#FFFFFF"; anchors.verticalCenter: parent.verticalCenter }
             }
-            MouseArea { id: newFolderMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.newFolder(false) }
+            MouseArea { id: newFolderMouse; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.newFolder(false, "") }
         }
         Rectangle { x: 8; y: 38; width: parent.width - 16; height: 1; color: "#E2E8F0" }
 
@@ -623,7 +659,7 @@ Item {
             x: 6
             y: 44
             width: parent.width - 12
-            height: parent.height - 44 - 50
+            height: parent.height - 44 - 90
             clip: true
             spacing: 3
             boundsBehavior: Flickable.StopAtBounds
@@ -640,15 +676,24 @@ Item {
                 border.width: current ? 1 : 0
                 border.color: root.redAccent
                 Rectangle { visible: parent.current; x: 0; y: 6; width: 3; height: parent.height - 12; radius: 1.5; color: root.redAccent }
+                readonly property int indent: modelData.depth * 14
+                Text {
+                    visible: modelData.depth > 0
+                    x: parent.indent - 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "\u2514"
+                    font.pixelSize: 12
+                    color: "#CBD5E1"
+                }
                 FolderGlyph {
-                    x: 12
+                    x: 12 + parent.indent
                     anchors.verticalCenter: parent.verticalCenter
                     tint: parent.current ? root.redAccent
                         : (modelData.mode === "folder" ? root.amberAccent : "#94A3B8")
                 }
                 Text {
-                    x: 36
-                    width: parent.width - 36 - 40
+                    x: 36 + parent.indent
+                    width: parent.width - 36 - parent.indent - 40
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData.label
                     font.pixelSize: 12
@@ -682,7 +727,19 @@ Item {
             }
         }
 
-        Rectangle { x: 8; y: parent.height - 48; width: parent.width - 16; height: 1; color: "#E2E8F0" }
+        Rectangle { x: 8; y: parent.height - 88; width: parent.width - 16; height: 1; color: "#E2E8F0" }
+        HubButton {
+            objectName: "programs-new-subfolder"
+            x: 8
+            y: parent.height - 82
+            width: 190
+            height: 34
+            label: qsTr("NEW SUBFOLDER")
+            iconSource: "../../icons/fa-plus.svg"
+            fill: root.blueAccent
+            active: root.canAddSubfolder
+            onTriggered: root.newFolder(false, root.filterFolder)
+        }
         Row {
             x: 8
             y: parent.height - 42
@@ -831,7 +888,7 @@ Item {
                     }
                     Text {
                         width: Math.min(implicitWidth, 190)
-                        text: modelData.folder.length > 0 ? modelData.folder : qsTr("Unfiled")
+                        text: modelData.folder.length > 0 ? root.folderDisplay(modelData.folder) : qsTr("Unfiled")
                         font.pixelSize: 11
                         font.bold: modelData.folder.length > 0
                         color: modelData.folder.length > 0 ? root.textSecondary : root.textMuted
@@ -1032,7 +1089,9 @@ Item {
                 ScrollBar.vertical: ScrollBar { policy: moveList.contentHeight > moveList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff; width: 6 }
                 delegate: Rectangle {
                     readonly property bool current: root.pickedProgram !== null
-                        && String(root.pickedProgram.folder || "").trim().toLowerCase() === String(modelData).toLowerCase()
+                        && root.appState.programFolderPath(root.pickedProgram.folder).toLowerCase() === String(modelData).toLowerCase()
+                    readonly property int indent: String(modelData).length > 0
+                        ? (root.appState.programFolderDepth(modelData) - 1) * 16 : 0
                     width: moveList.width - 8
                     height: 40
                     radius: 4
@@ -1040,15 +1099,15 @@ Item {
                     border.width: 1
                     border.color: current ? root.blueAccent : "#E2E8F0"
                     FolderGlyph {
-                        x: 12
+                        x: 12 + parent.indent
                         anchors.verticalCenter: parent.verticalCenter
                         tint: String(modelData).length > 0 ? root.amberAccent : "#94A3B8"
                     }
                     Text {
-                        x: 38
-                        width: parent.width - 38 - 80
+                        x: 38 + parent.indent
+                        width: parent.width - 38 - parent.indent - 80
                         anchors.verticalCenter: parent.verticalCenter
-                        text: String(modelData).length > 0 ? modelData : qsTr("UNFILED")
+                        text: String(modelData).length > 0 ? root.appState.programFolderLeaf(modelData) : qsTr("UNFILED")
                         font.pixelSize: 13
                         font.bold: true
                         color: root.ink
@@ -1082,7 +1141,7 @@ Item {
                     label: qsTr("NEW FOLDER\u2026")
                     iconSource: "../../icons/fa-plus.svg"
                     fill: root.blueAccent
-                    onTriggered: { root.movePickerOpen = false; root.newFolder(true) }
+                    onTriggered: { root.movePickerOpen = false; root.newFolder(true, root.realFolderSelected ? root.filterFolder : "") }
                 }
                 HubButton {
                     width: 184
