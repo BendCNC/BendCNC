@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 # Customer-visible app version (dashboard, About). Bump for every published release.
-project(BendCNCQMLPrototype VERSION 26.12.8.1 LANGUAGES CXX)
+project(BendCNCQMLPrototype VERSION 26.12.9.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
