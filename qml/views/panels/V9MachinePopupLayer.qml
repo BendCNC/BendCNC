@@ -37,6 +37,27 @@ Item {
         return a.indexOf("confirm") >= 0 || popupLayer.kind === "caution"
     }
 
+    function splitBodyLeadDetail(raw) {
+        const s = String(raw || "").trim()
+        if (!s)
+            return { lead: "", detail: "" }
+        const nl = s.indexOf("\n")
+        if (nl > 0) {
+            return {
+                lead: s.slice(0, nl).trim(),
+                detail: s.slice(nl + 1).trim().replace(/\n+/g, " ")
+            }
+        }
+        const m = s.match(/^(.+?[.!?])\s+(.+)$/)
+        if (m) {
+            return {
+                lead: m[1].trim(),
+                detail: m[2].trim()
+            }
+        }
+        return { lead: s, detail: "" }
+    }
+
     readonly property color scrim: {
         if (kind === "bleed-procedure")
             return "#CC000000"
@@ -71,92 +92,161 @@ Item {
     CadResultPopup { visible: popupLayer.kind === "cad-result"; anchors.centerIn: parent }
 
     // =========================================================================
-    // 1. BlurPopup (Homing in progress & Task waiting progress)
+    // 1. BlurPopup (Homing in progress & Task waiting progress — Design 5 / D3)
     // =========================================================================
     component BlurPopup: Rectangle {
         id: blurPopup
         objectName: "blur-popup"
-        width: 580
-        height: 320
+        width: 550
+        height: 300
         radius: 8
-        color: popupLayer.cardBg
-        border.color: popupLayer.outline
-        border.width: 1
-        clip: true
+        color: "transparent"
+        border.width: 0
 
         readonly property real currentProgress: popupLayer.appState ? Math.max(0, Math.min(1, popupLayer.appState.popupProgress)) : 0.65
+        readonly property bool isHoming: !!(popupLayer.appState && popupLayer.appState.popupTitle && popupLayer.appState.popupTitle.toUpperCase().indexOf("HOMING") >= 0)
+        readonly property string rawBody: popupLayer.appState && popupLayer.appState.popupBody
+            ? popupLayer.appState.popupBody
+            : qsTr("Moving axes to mechanical datum zero. Keep Emergency Stop within reach.")
+        readonly property var bodyParts: popupLayer.splitBodyLeadDetail(rawBody)
 
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
 
-            PopupHeader {
-                title: popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : qsTr("HOMING IN PROGRESS")
-                icon: "⚙"
-                base: popupLayer.charcoal
-                closeSize: 0
-            }
-
-            // Body container
+            // D3 Centered Header + Inset Structured Card
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: popupLayer.cardBg
+                topLeftRadius: 8
+                topRightRadius: 8
+                bottomLeftRadius: 0
+                bottomRightRadius: 0
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 24
-                    spacing: 16
+                    anchors.leftMargin: 26
+                    anchors.rightMargin: 26
+                    anchors.topMargin: 16
+                    anchors.bottomMargin: 16
+                    spacing: 12
 
                     Item { Layout.fillHeight: true }
 
-                    // Body Message
-                    Text {
-                        objectName: "label-body"
-                        text: popupLayer.appState && popupLayer.appState.popupBody ? popupLayer.appState.popupBody : qsTr("Moving axes to mechanical datum zero. Keep Emergency Stop within reach.")
-                        color: popupLayer.ink
-                        font.pixelSize: 16
-                        lineHeight: 1.35
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    // Centered Category + Title
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.maximumWidth: 500
-                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 2
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            renderType: Text.NativeRendering
+                            text: blurPopup.isHoming ? qsTr("AXIS MOTION") : qsTr("TASK IN PROGRESS")
+                            color: "#2D83B2"
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 10
+                            font.letterSpacing: 1.2
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            renderType: Text.NativeRendering
+                            text: popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : qsTr("HOMING IN PROGRESS")
+                            color: "#0F172A"
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 20
+                            elide: Text.ElideRight
+                        }
                     }
 
-                    // Status Badge (Honest machine state indicator instead of unsupported percentage bar)
+                    // Inset Message & Status Card
                     Rectangle {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: 460
-                        Layout.preferredHeight: 50
-                        Layout.topMargin: 4
-                        radius: 6
-                        color: "#F1F5F9"
-                        border.color: "#CBD5E1"
+                        Layout.fillWidth: true
+                        implicitHeight: blurCardCol.implicitHeight + 26
+                        radius: 8
+                        color: "#F8FAFC"
+                        border.color: "#E2E8F0"
                         border.width: 1
 
-                        RowLayout {
-                            anchors.centerIn: parent
-                            spacing: 10
+                        ColumnLayout {
+                            id: blurCardCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.leftMargin: 18
+                            anchors.rightMargin: 18
+                            spacing: 0
 
-                            Rectangle {
-                                Layout.preferredWidth: 8
-                                Layout.preferredHeight: 8
-                                radius: 4
-                                color: popupLayer.blue
+                            Text {
+                                objectName: "label-body"
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                renderType: Text.NativeRendering
+                                text: blurPopup.bodyParts.lead
+                                color: "#1E293B"
+                                font.family: "Segoe UI"
+                                font.weight: Font.DemiBold
+                                font.pixelSize: 15
+                                lineHeight: 1.35
+                                wrapMode: Text.WordWrap
                             }
 
                             Text {
-                                text: (popupLayer.appState && popupLayer.appState.popupTitle && popupLayer.appState.popupTitle.indexOf("HOMING") >= 0)
-                                    ? qsTr("AXES SEEKING MECHANICAL DATUM SWITCHES")
-                                    : qsTr("OPERATION IN PROGRESS · STANDBY")
-                                color: popupLayer.ink
-                                font.pixelSize: 12
-                                font.bold: true
-                                font.letterSpacing: 0.5
+                                visible: blurPopup.bodyParts.detail.length > 0
+                                Layout.fillWidth: true
+                                Layout.topMargin: 4
                                 horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
+                                renderType: Text.NativeRendering
+                                text: blurPopup.bodyParts.detail
+                                color: "#64748B"
+                                font.family: "Segoe UI"
+                                font.pixelSize: 13
+                                lineHeight: 1.4
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 1
+                                Layout.topMargin: 10
+                                Layout.bottomMargin: 8
+                                color: "#E2E8F0"
+                            }
+
+                            RowLayout {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 7
+
+                                Rectangle {
+                                    Layout.preferredWidth: 7
+                                    Layout.preferredHeight: 7
+                                    radius: 4
+                                    color: "#2D83B2"
+                                }
+
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    text: {
+                                        if (!blurPopup.isHoming)
+                                            return qsTr("OPERATION IN PROGRESS \u00B7 STANDBY")
+                                        const t = String(popupLayer.appState ? popupLayer.appState.popupTitle : "").toUpperCase()
+                                        const b = blurPopup.rawBody.toUpperCase()
+                                        if (t.indexOf("BACK GAUGE") >= 0)
+                                            return qsTr("BACK GAUGE MOVING TO HOME")
+                                        if (b.indexOf("BACK GAUGE") >= 0)
+                                            return qsTr("RAM & BACK GAUGE MOVING TO HOME")
+                                        return qsTr("RAM MOVING TO HOME")
+                                    }
+                                    color: "#0369A1"
+                                    font.family: "Consolas"
+                                    font.bold: true
+                                    font.pixelSize: 11
+                                }
                             }
                         }
                     }
@@ -172,25 +262,30 @@ Item {
                 }
             }
 
-            // Divider
+            // Full-Bleed Top Divider
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: popupLayer.divider
+                color: "#CBD5E1"
             }
 
-            // Dedicated Footer (Button is perfectly centered and never pushed out)
-            Rectangle {
+            // Full-Bleed Tactile HMI Footer (54px)
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 68
-                color: popupLayer.paper
+                Layout.fillHeight: false
+                Layout.preferredHeight: 54
+                Layout.minimumHeight: 54
+                Layout.maximumHeight: 54
+                spacing: 0
 
-                PopupButton {
-                    anchors.centerIn: parent
-                    width: 170
-                    height: 44
-                    text: popupLayer.appState && popupLayer.appState.popupButtonText ? popupLayer.appState.popupButtonText : qsTr("CANCEL HOMING")
+                HmiFooterButton {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    bottomLeftRadius: 8
+                    bottomRightRadius: 8
+                    text: popupLayer.appState && popupLayer.appState.popupButtonText ? popupLayer.appState.popupButtonText : qsTr("ABORT HOMING")
                     base: popupLayer.red
+                    primary: true
                     onClicked: {
                         if (popupLayer.appState) {
                             if (typeof popupLayer.appState.performPopupPrimaryAction === "function")
@@ -205,88 +300,163 @@ Item {
     }
 
     // =========================================================================
-    // 2. CautionPopup (Stop running & Confirmation / Delete)
+    // 2. CautionPopup (Stop running & Confirmation / Delete — Design 5 / D3)
     // =========================================================================
     component CautionPopup: Rectangle {
         id: cautionPopup
         objectName: "caution-popup"
-        width: 580
-        height: 330
+        width: 550
+        height: 300
         radius: 8
-        color: popupLayer.cardBg
-        border.color: popupLayer.outline
-        border.width: 1
-        clip: true
+        color: "transparent"
+        border.width: 0
 
         readonly property bool isStopAction: {
             const t = (popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : "").toUpperCase()
             return t.indexOf("STOP") >= 0 || t.indexOf("ABORT") >= 0
         }
+        readonly property bool isDestructive: {
+            const t = (popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : "").toUpperCase()
+            return isStopAction || t.indexOf("DELETE") >= 0 || t.indexOf("RESET") >= 0 || t.indexOf("RESTORE") >= 0
+        }
+        readonly property color accentColor: isDestructive ? popupLayer.red : popupLayer.amber
+        readonly property color accentDark: isDestructive ? "#991B1B" : "#92400E"
+        readonly property bool showCancel: popupLayer.isConfirmation || cautionPopup.isStopAction
+        readonly property string rawBody: popupLayer.appState && popupLayer.appState.popupBody
+            ? popupLayer.appState.popupBody
+            : qsTr("Confirm requested action.")
+        readonly property var bodyParts: popupLayer.splitBodyLeadDetail(rawBody)
 
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
 
-            PopupHeader {
-                title: popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : qsTr("CAUTION")
-                icon: cautionPopup.isStopAction ? "⚠" : (popupLayer.isConfirmation ? "?" : "⚠")
-                base: cautionPopup.isStopAction ? popupLayer.red : (popupLayer.isConfirmation ? popupLayer.amber : popupLayer.red)
-                closeSize: 0
-            }
-
-            // Body container
+            // D3 Centered Header + Inset Structured Card
             Rectangle {
                 objectName: "body"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: popupLayer.cardBg
+                topLeftRadius: 8
+                topRightRadius: 8
+                bottomLeftRadius: 0
+                bottomRightRadius: 0
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 24
+                    anchors.leftMargin: 26
+                    anchors.rightMargin: 26
+                    anchors.topMargin: 16
+                    anchors.bottomMargin: 16
                     spacing: 12
 
                     Item { Layout.fillHeight: true }
 
-                    Text {
-                        objectName: "label-body"
-                        text: popupLayer.appState && popupLayer.appState.popupBody ? popupLayer.appState.popupBody : qsTr("Confirm requested action.")
-                        color: popupLayer.ink
-                        font.pixelSize: 16
-                        lineHeight: 1.35
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    // Centered Category + Title
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.maximumWidth: 500
-                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 2
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            renderType: Text.NativeRendering
+                            text: cautionPopup.isStopAction ? qsTr("SAFETY CONFIRMATION") : qsTr("CONFIRMATION")
+                            color: cautionPopup.accentColor
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 10
+                            font.letterSpacing: 1.2
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            renderType: Text.NativeRendering
+                            text: popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : qsTr("CAUTION")
+                            color: "#0F172A"
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 20
+                            elide: Text.ElideRight
+                        }
                     }
 
-                    // Safety callout badge when stopping or aborting a live run
+                    // Inset Message & Status Card
                     Rectangle {
-                        visible: cautionPopup.isStopAction
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: 480
-                        Layout.preferredHeight: 40
-                        radius: 6
-                        color: "#FEF2F2"
-                        border.color: "#FECACA"
+                        Layout.fillWidth: true
+                        implicitHeight: cautionCardCol.implicitHeight + 26
+                        radius: 8
+                        color: "#F8FAFC"
+                        border.color: "#E2E8F0"
                         border.width: 1
 
-                        RowLayout {
-                            anchors.centerIn: parent
-                            spacing: 8
+                        ColumnLayout {
+                            id: cautionCardCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.leftMargin: 18
+                            anchors.rightMargin: 18
+                            spacing: 0
+
                             Text {
-                                text: "●"
-                                color: popupLayer.red
-                                font.pixelSize: 10
+                                objectName: "label-body"
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                renderType: Text.NativeRendering
+                                text: cautionPopup.bodyParts.lead
+                                color: "#1E293B"
+                                font.family: "Segoe UI"
+                                font.weight: Font.DemiBold
+                                font.pixelSize: 15
+                                lineHeight: 1.35
+                                wrapMode: Text.WordWrap
                             }
+
                             Text {
-                                text: qsTr("RAM MOTION HALTS IMMEDIATELY · BACKGAUGE FREEZES")
-                                color: popupLayer.red
-                                font.pixelSize: 11
-                                font.bold: true
-                                font.letterSpacing: 0.5
+                                visible: cautionPopup.bodyParts.detail.length > 0
+                                Layout.fillWidth: true
+                                Layout.topMargin: 4
+                                horizontalAlignment: Text.AlignHCenter
+                                renderType: Text.NativeRendering
+                                text: cautionPopup.bodyParts.detail
+                                color: "#64748B"
+                                font.family: "Segoe UI"
+                                font.pixelSize: 13
+                                lineHeight: 1.4
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Rectangle {
+                                visible: cautionPopup.isStopAction
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 1
+                                Layout.topMargin: 10
+                                Layout.bottomMargin: 8
+                                color: "#E2E8F0"
+                            }
+
+                            RowLayout {
+                                visible: cautionPopup.isStopAction
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 7
+
+                                Rectangle {
+                                    Layout.preferredWidth: 7
+                                    Layout.preferredHeight: 7
+                                    radius: 4
+                                    color: popupLayer.red
+                                }
+
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    text: qsTr("RAM MOTION HALTS IMMEDIATELY \u00B7 BACKGAUGE FREEZES")
+                                    color: cautionPopup.accentDark
+                                    font.family: "Consolas"
+                                    font.bold: true
+                                    font.pixelSize: 11
+                                }
                             }
                         }
                     }
@@ -295,47 +465,57 @@ Item {
                 }
             }
 
-            // Divider
+            // Full-Bleed Top Divider
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: popupLayer.divider
+                color: "#CBD5E1"
             }
 
-            // Dedicated Footer with action buttons
-            Rectangle {
+            // Full-Bleed Tactile HMI Footer (54px, 50/50 split)
+            RowLayout {
+                objectName: "panel-button"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 70
-                color: popupLayer.paper
+                Layout.fillHeight: false
+                Layout.preferredHeight: 54
+                Layout.minimumHeight: 54
+                Layout.maximumHeight: 54
+                spacing: 0
 
-                RowLayout {
-                    objectName: "panel-button"
-                    anchors.centerIn: parent
-                    spacing: 14
-
-                    // Primary Button (ABORT RUN / DELETE / YES)
-                    PopupButton {
-                        Layout.preferredWidth: 160
-                        Layout.preferredHeight: 44
-                        text: popupLayer.appState && popupLayer.appState.popupButtonText ? popupLayer.appState.popupButtonText : "YES"
-                        base: cautionPopup.isStopAction ? popupLayer.red : popupLayer.charcoal
-                        onClicked: {
-                            if (popupLayer.appState && typeof popupLayer.appState.performPopupPrimaryAction === "function")
-                                popupLayer.appState.performPopupPrimaryAction()
-                        }
+                HmiFooterButton {
+                    visible: cautionPopup.showCancel
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.fillHeight: true
+                    bottomLeftRadius: 8
+                    bottomRightRadius: 0
+                    text: popupLayer.appState && popupLayer.appState.popupCancelButtonText ? popupLayer.appState.popupCancelButtonText : qsTr("CANCEL")
+                    primary: false
+                    onClicked: {
+                        if (popupLayer.appState && typeof popupLayer.appState.cancelPopupAction === "function")
+                            popupLayer.appState.cancelPopupAction()
                     }
+                }
 
-                    // Cancel / Resume Button
-                    PopupButton {
-                        visible: popupLayer.isConfirmation || cautionPopup.isStopAction
-                        Layout.preferredWidth: 160
-                        Layout.preferredHeight: 44
-                        text: popupLayer.appState && popupLayer.appState.popupCancelButtonText ? popupLayer.appState.popupCancelButtonText : "CANCEL"
-                        base: cautionPopup.isStopAction ? popupLayer.charcoalRaised : popupLayer.red
-                        onClicked: {
-                            if (popupLayer.appState && typeof popupLayer.appState.cancelPopupAction === "function")
-                                popupLayer.appState.cancelPopupAction()
-                        }
+                Rectangle {
+                    visible: cautionPopup.showCancel
+                    Layout.preferredWidth: 1
+                    Layout.fillHeight: true
+                    color: "#CBD5E1"
+                }
+
+                HmiFooterButton {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.fillHeight: true
+                    bottomLeftRadius: cautionPopup.showCancel ? 0 : 8
+                    bottomRightRadius: 8
+                    text: popupLayer.appState && popupLayer.appState.popupButtonText ? popupLayer.appState.popupButtonText : qsTr("CONFIRM")
+                    base: cautionPopup.isDestructive ? popupLayer.red : "#1E232A"
+                    primary: true
+                    onClicked: {
+                        if (popupLayer.appState && typeof popupLayer.appState.performPopupPrimaryAction === "function")
+                            popupLayer.appState.performPopupPrimaryAction()
                     }
                 }
             }
@@ -343,18 +523,16 @@ Item {
     }
 
     // =========================================================================
-    // 3. MessagePopup (Operation error / Notice / Success)
+    // 3. MessagePopup (Operation error / Notice / State — Design 5 / D3)
     // =========================================================================
     component MessagePopup: Rectangle {
         id: messagePopup
         objectName: "message-popup"
-        width: 580
+        width: 550
         height: 300
         radius: 8
-        color: popupLayer.cardBg
-        border.color: popupLayer.outline
-        border.width: 1
-        clip: true
+        color: "transparent"
+        border.width: 0
 
         readonly property bool isError: {
             const t = (popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : "").toUpperCase()
@@ -364,73 +542,141 @@ Item {
             const t = (popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : "").toUpperCase()
             return t.indexOf("STOP") >= 0 || t.indexOf("PAUSE") >= 0 || t.indexOf("BAIL") >= 0
         }
-        readonly property string stopOrPauseIcon: {
-            const t = (popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : "").toUpperCase()
-            return t.indexOf("PAUSE") >= 0 ? "⏸" : "■"
-        }
+        readonly property color accentColor: isError ? popupLayer.red : (isStopOrPause ? popupLayer.amber : "#2D83B2")
+        readonly property color accentDark: isError ? "#991B1B" : (isStopOrPause ? "#92400E" : "#0369A1")
+        readonly property string categoryLabel: isError ? qsTr("VALIDATION / ERROR") : (isStopOrPause ? qsTr("STATE NOTICE") : qsTr("NOTIFICATION"))
+        readonly property string rawBody: popupLayer.appState && popupLayer.appState.popupBody ? popupLayer.appState.popupBody : ""
+        readonly property var bodyParts: popupLayer.splitBodyLeadDetail(rawBody)
 
         ColumnLayout {
             anchors.fill: parent
             spacing: 0
 
-            PopupHeader {
-                title: popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : qsTr("NOTICE")
-                icon: messagePopup.isError ? "⚠" : (messagePopup.isStopOrPause ? messagePopup.stopOrPauseIcon : "✓")
-                base: messagePopup.isError ? popupLayer.red : (messagePopup.isStopOrPause ? popupLayer.amber : popupLayer.charcoal)
-                closeSize: 0
-            }
-
+            // D3 Centered Header + Inset Structured Card
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: popupLayer.cardBg
+                topLeftRadius: 8
+                topRightRadius: 8
+                bottomLeftRadius: 0
+                bottomRightRadius: 0
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 24
+                    anchors.leftMargin: 26
+                    anchors.rightMargin: 26
+                    anchors.topMargin: 16
+                    anchors.bottomMargin: 16
                     spacing: 12
 
                     Item { Layout.fillHeight: true }
 
-                    Text {
-                        objectName: "label-body"
-                        text: popupLayer.appState && popupLayer.appState.popupBody ? popupLayer.appState.popupBody : ""
-                        color: popupLayer.ink
-                        font.pixelSize: 16
-                        lineHeight: 1.35
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
+                    // Centered Category + Title
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.maximumWidth: 500
-                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 2
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            renderType: Text.NativeRendering
+                            text: messagePopup.categoryLabel
+                            color: messagePopup.accentColor
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 10
+                            font.letterSpacing: 1.2
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            renderType: Text.NativeRendering
+                            text: popupLayer.appState && popupLayer.appState.popupTitle ? popupLayer.appState.popupTitle : qsTr("NOTICE")
+                            color: "#0F172A"
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 20
+                            elide: Text.ElideRight
+                        }
                     }
 
-                    // Status notice badge when stopping or pausing run
+                    // Inset Message & Status Card
                     Rectangle {
-                        visible: messagePopup.isStopOrPause
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: 480
-                        Layout.preferredHeight: 38
-                        radius: 6
-                        color: "#FFFBEB"
-                        border.color: "#FDE68A"
+                        Layout.fillWidth: true
+                        implicitHeight: msgCardCol.implicitHeight + 26
+                        radius: 8
+                        color: "#F8FAFC"
+                        border.color: "#E2E8F0"
                         border.width: 1
 
-                        RowLayout {
-                            anchors.centerIn: parent
-                            spacing: 8
+                        ColumnLayout {
+                            id: msgCardCol
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.leftMargin: 18
+                            anchors.rightMargin: 18
+                            spacing: 0
+
                             Text {
-                                text: "●"
-                                color: popupLayer.amber
-                                font.pixelSize: 10
+                                objectName: "label-body"
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                renderType: Text.NativeRendering
+                                text: messagePopup.bodyParts.lead
+                                color: "#1E293B"
+                                font.family: "Segoe UI"
+                                font.weight: Font.DemiBold
+                                font.pixelSize: 15
+                                lineHeight: 1.35
+                                wrapMode: Text.WordWrap
                             }
+
                             Text {
-                                text: qsTr("PROGRAM EXECUTION INACTIVE · STANDBY")
-                                color: "#92400E"
-                                font.pixelSize: 11
-                                font.bold: true
-                                font.letterSpacing: 0.5
+                                visible: messagePopup.bodyParts.detail.length > 0
+                                Layout.fillWidth: true
+                                Layout.topMargin: 4
+                                horizontalAlignment: Text.AlignHCenter
+                                renderType: Text.NativeRendering
+                                text: messagePopup.bodyParts.detail
+                                color: "#64748B"
+                                font.family: "Segoe UI"
+                                font.pixelSize: 13
+                                lineHeight: 1.4
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Rectangle {
+                                visible: messagePopup.isStopOrPause
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 1
+                                Layout.topMargin: 10
+                                Layout.bottomMargin: 8
+                                color: "#E2E8F0"
+                            }
+
+                            RowLayout {
+                                visible: messagePopup.isStopOrPause
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 7
+
+                                Rectangle {
+                                    Layout.preferredWidth: 7
+                                    Layout.preferredHeight: 7
+                                    radius: 4
+                                    color: popupLayer.amber
+                                }
+
+                                Text {
+                                    renderType: Text.NativeRendering
+                                    text: qsTr("PROGRAM EXECUTION INACTIVE \u00B7 STANDBY")
+                                    color: messagePopup.accentDark
+                                    font.family: "Consolas"
+                                    font.bold: true
+                                    font.pixelSize: 11
+                                }
                             }
                         }
                     }
@@ -439,23 +685,30 @@ Item {
                 }
             }
 
+            // Full-Bleed Top Divider
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 1
-                color: popupLayer.divider
+                color: "#CBD5E1"
             }
 
-            Rectangle {
+            // Full-Bleed Tactile HMI Footer (54px)
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 68
-                color: popupLayer.paper
+                Layout.fillHeight: false
+                Layout.preferredHeight: 54
+                Layout.minimumHeight: 54
+                Layout.maximumHeight: 54
+                spacing: 0
 
-                PopupButton {
-                    anchors.centerIn: parent
-                    Layout.preferredWidth: 160
-                    Layout.preferredHeight: 44
+                HmiFooterButton {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    bottomLeftRadius: 8
+                    bottomRightRadius: 8
                     text: popupLayer.appState && popupLayer.appState.popupButtonText ? popupLayer.appState.popupButtonText : qsTr("CLOSE")
-                    base: popupLayer.charcoal
+                    base: messagePopup.isError ? "#1E232A" : (messagePopup.isStopOrPause ? "#2D83B2" : "#1E232A")
+                    primary: true
                     onClicked: {
                         if (popupLayer.appState && typeof popupLayer.appState.performPopupPrimaryAction === "function")
                             popupLayer.appState.performPopupPrimaryAction()
@@ -464,6 +717,47 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // =========================================================================
+    // 3b. Full-Bleed HMI Footer Button (Design 5 — Zero animations)
+    // =========================================================================
+    component HmiFooterButton: Button {
+        id: hmiBtn
+        property color base: "#1E232A"
+        property bool primary: true
+        property real bottomLeftRadius: 0
+        property real bottomRightRadius: 0
+        objectName: "button"
+        activeFocusOnTab: true
+        Accessible.name: text
+        padding: 0
+        leftPadding: 0
+        rightPadding: 0
+        topPadding: 0
+        bottomPadding: 0
+
+        contentItem: Text {
+            renderType: Text.NativeRendering
+            text: hmiBtn.text
+            color: hmiBtn.primary ? "#FFFFFF" : "#334155"
+            font.family: "Segoe UI"
+            font.bold: true
+            font.pixelSize: 13
+            font.letterSpacing: 0.5
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+
+        background: Rectangle {
+            topLeftRadius: 0
+            topRightRadius: 0
+            bottomLeftRadius: hmiBtn.bottomLeftRadius
+            bottomRightRadius: hmiBtn.bottomRightRadius
+            color: hmiBtn.primary
+                ? (hmiBtn.down ? Qt.darker(hmiBtn.base, 1.15) : hmiBtn.base)
+                : (hmiBtn.down ? "#E2E8F0" : "#F8FAFC")
         }
     }
 
