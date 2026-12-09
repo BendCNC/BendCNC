@@ -76,3 +76,8 @@ Functions: `selectFilter`, `chooseSort`, `openPicked`, `renamePicked`,
 `tests/tst_ProgramLibrary.qml` (AppState rules, in-memory storage),
 `tests/tst_ProgramsView.qml` (sort, filter, search, counts, open, lock, move),
 `tests/tst_ProgramsOpenInRun.qml` (hand-off to a RunView mounted after the request).
+
+### Moving folders
+
+MOVE (rail, next to SUBFOLDER) opens a picker: TOP LEVEL plus every folder outside the selected subtree. `AppState.moveProgramFolder(path, newParent)` moves the folder with its subfolders and programs; it rejects moves into itself/descendants, same-place moves, name clashes and subtrees that would exceed `programFolderMaxDepth`.
+

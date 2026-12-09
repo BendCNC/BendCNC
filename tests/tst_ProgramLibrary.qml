@@ -126,6 +126,41 @@ Item {
         compare(state.programFolderNames(), ["Zeta"])
     }
 
+    function test_moveFolder() {
+        verify(state.createProgramFolder("A").ok)
+        verify(state.createProgramFolder("Sub", "A").ok)
+        verify(state.createProgramFolder("B").ok)
+        verify(state.moveProgramToFolder(0, "A/Sub").ok)
+        verify(state.moveProgramToFolder(1, "A").ok)
+
+        verify(!state.moveProgramFolder("A", "A/Sub").ok, "not into own subtree")
+        verify(!state.moveProgramFolder("A", "A").ok)
+        verify(!state.moveProgramFolder("A", "").ok, "already top level")
+
+        let r = state.moveProgramFolder("A", "B")
+        verify(r.ok)
+        compare(r.name, "B/A")
+        compare(state.programs[0].folder, "B/A/Sub")
+        compare(state.programs[1].folder, "B/A")
+        compare(state.programFolderNames(), ["B", "B/A", "B/A/Sub"])
+
+        verify(state.moveProgramFolder("B/A/Sub", "").ok)
+        compare(state.programs[0].folder, "Sub")
+        compare(state.programFolderNames(), ["B", "B/A", "Sub"])
+
+        verify(state.createProgramFolder("Sub", "B").ok)
+        verify(!state.moveProgramFolder("Sub", "B").ok, "name clash at destination")
+    }
+
+    function test_moveFolderDepthLimit() {
+        verify(state.createProgramFolder("X").ok)
+        verify(state.createProgramFolder("Y", "X").ok)
+        let path = ""
+        for (let i = 0; i < state.programFolderMaxDepth - 1; i++)
+            path = state.createProgramFolder("D" + i, path).name
+        verify(!state.moveProgramFolder("X", path).ok, "subtree would exceed max depth")
+    }
+
     function test_subfolderDepthLimit() {
         let path = ""
         for (let i = 0; i < state.programFolderMaxDepth; i++) {

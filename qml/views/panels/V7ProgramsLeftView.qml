@@ -65,6 +65,30 @@ Item {
     // Index into appState.programs of the highlighted program.
     property int pickedIndex: -1
     property bool movePickerOpen: false
+    property bool folderMoveOpen: false
+
+    // Destinations for the selected folder: top level ("") plus every folder
+    // that is not the folder itself or one of its subfolders.
+    readonly property var folderMoveTargets: {
+        if (!appState || !realFolderSelected)
+            return []
+        var out = [""]
+        for (var i = 0; i < folderList.length; i++) {
+            if (!appState.programFolderWithin(folderList[i], filterFolder))
+                out.push(folderList[i])
+        }
+        return out
+    }
+
+    function moveSelectedFolderTo(parent) {
+        folderMoveOpen = false
+        if (!canEdit || !realFolderSelected)
+            return
+        var result = appState.moveProgramFolder(filterFolder, parent)
+        if (report(result, parent.length > 0 ? qsTr("Folder moved to %1").arg(folderDisplay(parent))
+                                             : qsTr("Folder moved to top level")))
+            selectFilter("folder", result.name)
+    }
 
     readonly property var pickedProgram: pickedIndex >= 0 && pickedIndex < programsList.length
                                          ? programsList[pickedIndex] : null
@@ -728,17 +752,30 @@ Item {
         }
 
         Rectangle { x: 8; y: parent.height - 88; width: parent.width - 16; height: 1; color: "#E2E8F0" }
-        HubButton {
-            objectName: "programs-new-subfolder"
+        Row {
             x: 8
             y: parent.height - 82
-            width: 190
-            height: 34
-            label: qsTr("NEW SUBFOLDER")
-            iconSource: "../../icons/fa-plus.svg"
-            fill: root.blueAccent
-            active: root.canAddSubfolder
-            onTriggered: root.newFolder(false, root.filterFolder)
+            spacing: 6
+            HubButton {
+                objectName: "programs-new-subfolder"
+                width: 92
+                height: 34
+                label: qsTr("SUBFOLDER")
+                iconSource: "../../icons/fa-plus.svg"
+                fill: root.blueAccent
+                active: root.canEdit && root.canAddSubfolder
+                onTriggered: root.newFolder(false, root.filterFolder)
+            }
+            HubButton {
+                objectName: "programs-move-folder"
+                width: 92
+                height: 34
+                label: qsTr("MOVE")
+                folderIcon: true
+                fill: root.charcoal
+                active: root.canEdit && root.realFolderSelected
+                onTriggered: root.folderMoveOpen = true
+            }
         }
         Row {
             x: 8
@@ -1149,6 +1186,112 @@ Item {
                     fill: root.charcoal
                     onTriggered: root.movePickerOpen = false
                 }
+            }
+        }
+    }
+
+    // ---- Move-folder picker -------------------------------------------------
+    Rectangle {
+        id: folderMovePicker
+        objectName: "programs-folder-move-picker"
+        anchors.fill: parent
+        visible: root.folderMoveOpen && root.realFolderSelected
+        color: "#990F172A"
+        z: 50
+        MouseArea { anchors.fill: parent; onClicked: root.folderMoveOpen = false }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: 400
+            height: Math.min(470, 68 + folderMoveList.contentHeight + 66)
+            radius: 8
+            color: root.cardBg
+            border.color: root.cardBorder
+            border.width: 1
+            MouseArea { anchors.fill: parent }
+
+            Text { x: 18; y: 14; text: qsTr("MOVE FOLDER INTO"); font.pixelSize: 14; font.bold: true; color: root.ink }
+            Text {
+                x: 18
+                y: 36
+                width: parent.width - 36
+                text: root.folderDisplay(root.filterFolder)
+                font.pixelSize: 12
+                color: root.textSecondary
+                elide: Text.ElideRight
+            }
+            Rectangle { x: 12; y: 60; width: parent.width - 24; height: 1; color: "#E2E8F0" }
+
+            ListView {
+                id: folderMoveList
+                x: 12
+                y: 68
+                width: parent.width - 24
+                height: parent.height - 68 - 58
+                clip: true
+                spacing: 4
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.folderMoveTargets
+                ScrollBar.vertical: ScrollBar { policy: folderMoveList.contentHeight > folderMoveList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff; width: 6 }
+                delegate: Rectangle {
+                    readonly property string target: String(modelData)
+                    readonly property string reason: root.appState ? root.appState.programFolderMoveError(root.filterFolder, target) : ""
+                    readonly property bool allowed: reason.length === 0
+                    readonly property int indent: target.length > 0 ? (root.appState.programFolderDepth(target) - 1) * 16 : 0
+                    width: folderMoveList.width - 8
+                    height: 40
+                    radius: 4
+                    opacity: allowed ? 1.0 : 0.45
+                    color: folderMoveMouse.pressed && allowed ? "#F1F5F9" : root.cardBgAlt
+                    border.width: 1
+                    border.color: "#E2E8F0"
+                    FolderGlyph {
+                        x: 12 + parent.indent
+                        anchors.verticalCenter: parent.verticalCenter
+                        tint: parent.target.length > 0 ? root.amberAccent : "#94A3B8"
+                    }
+                    Text {
+                        x: 38 + parent.indent
+                        width: parent.width - 38 - parent.indent - 90
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.target.length > 0 ? root.appState.programFolderLeaf(parent.target) : qsTr("TOP LEVEL")
+                        font.pixelSize: 13
+                        font.bold: true
+                        color: root.ink
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        visible: !parent.allowed
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.appState && parent.target.toLowerCase() === root.appState.programFolderParent(root.filterFolder).toLowerCase()
+                              ? qsTr("CURRENT") : qsTr("NOT ALLOWED")
+                        font.pixelSize: 11
+                        font.bold: true
+                        color: root.textMuted
+                    }
+                    MouseArea {
+                        id: folderMoveMouse
+                        anchors.fill: parent
+                        cursorShape: parent.allowed ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            if (parent.allowed)
+                                root.moveSelectedFolderTo(parent.target)
+                            else
+                                root.showToast(parent.reason)
+                        }
+                    }
+                }
+            }
+
+            HubButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent.height - 48
+                width: 184
+                label: qsTr("CANCEL")
+                fill: root.charcoal
+                onTriggered: root.folderMoveOpen = false
             }
         }
     }

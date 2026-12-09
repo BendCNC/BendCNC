@@ -4209,6 +4209,70 @@ QtObject {
         return programLibraryResult(true, "", { name: to, moved: moved })
     }
 
+    function programFolderSubtreeDepth(path) {
+        var base = programFolderDepth(path)
+        var names = programFolderNames()
+        var deepest = base
+        for (var i = 0; i < names.length; i++) {
+            if (programFolderWithin(names[i], path))
+                deepest = Math.max(deepest, programFolderDepth(names[i]))
+        }
+        return deepest - base + 1
+    }
+
+    // Whether folder `path` (with its subtree) may be moved into `newParent`
+    // ("" = top level). Returns "" when allowed, otherwise the reason.
+    function programFolderMoveError(path, newParent) {
+        var from = programFolderPath(path)
+        var parent = programFolderPath(newParent)
+        if (from.length === 0 || !programFolderExists(from))
+            return "Folder not found."
+        if (parent.length > 0 && !programFolderExists(parent))
+            return "Destination folder not found."
+        if (programFolderWithin(parent, from))
+            return "A folder cannot be moved into itself or its subfolders."
+        if (programFolderParent(from).toLowerCase() === parent.toLowerCase())
+            return "The folder is already there."
+        if (programFolderDepth(parent) + programFolderSubtreeDepth(from) > programFolderMaxDepth)
+            return "Folders can be nested at most " + programFolderMaxDepth + " levels deep."
+        var to = programFolderPath(parent.length > 0 ? parent + programFolderSeparator + programFolderLeaf(from) : programFolderLeaf(from))
+        if (programFolderExists(to))
+            return "A folder with that name already exists there."
+        return ""
+    }
+
+    // Moves a folder (with its subfolders and programs) under newParent.
+    function moveProgramFolder(path, newParent) {
+        var busy = programLibraryBusyReason()
+        if (busy.length > 0)
+            return programLibraryResult(false, busy)
+        var error = programFolderMoveError(path, newParent)
+        if (error.length > 0)
+            return programLibraryResult(false, error)
+        var from = programFolderPath(path)
+        var parent = programFolderPath(newParent)
+        var to = programFolderPath(parent.length > 0 ? parent + programFolderSeparator + programFolderLeaf(from) : programFolderLeaf(from))
+        var nextPrograms = programs.slice(0)
+        var moved = 0
+        for (var i = 0; i < nextPrograms.length; i++) {
+            var current = nextPrograms[i] ? nextPrograms[i].folder : ""
+            if (programFolderWithin(current, from)) {
+                nextPrograms[i] = Object.assign({}, nextPrograms[i], { folder: programFolderRebase(current, from, to) })
+                moved++
+            }
+        }
+        if (moved > 0 && !commitProgramLibrary(nextPrograms))
+            return programLibraryResult(false, "Could not write programs.json.")
+        var nextFolders = programFolderNames()
+        for (var f = 0; f < nextFolders.length; f++) {
+            if (programFolderWithin(nextFolders[f], from))
+                nextFolders[f] = programFolderRebase(nextFolders[f], from, to)
+        }
+        storeProgramFolders(nextFolders)
+        log("PROGRAMS", "Folder moved: " + from + " -> " + to + " (" + moved + " programs)")
+        return programLibraryResult(true, "", { name: to, moved: moved })
+    }
+
     // Deletes the folder and its subfolders. Programs are never deleted with
     // a folder; they move up to the parent folder (UNFILED at top level).
     function deleteProgramFolder(name) {
