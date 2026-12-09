@@ -81,3 +81,8 @@ Functions: `selectFilter`, `chooseSort`, `openPicked`, `renamePicked`,
 
 MOVE (rail, next to SUBFOLDER) opens a picker: TOP LEVEL plus every folder outside the selected subtree. `AppState.moveProgramFolder(path, newParent)` moves the folder with its subfolders and programs; it rejects moves into itself/descendants, same-place moves, name clashes and subtrees that would exceed `programFolderMaxDepth`.
 
+
+### Browsing folders
+
+Selecting a folder lists its direct subfolders first (amber rows with program count; click to open) followed only by the programs filed directly in it. A search inside a folder still covers the whole subtree.
+

@@ -146,7 +146,11 @@ Item {
             var folder = appState.programFolderPath(program.folder)
             if (filterMode === "unfiled" && folder.length > 0)
                 continue
-            if (filterMode === "folder" && !appState.programFolderWithin(folder, filterFolder))
+            // Browsing a folder shows only its direct programs (subfolders get
+            // their own rows); a search still covers the whole subtree.
+            if (filterMode === "folder" && !(query.length > 0
+                    ? appState.programFolderWithin(folder, filterFolder)
+                    : folder.toLowerCase() === filterFolder.toLowerCase()))
                 continue
             if (query.length > 0 && name.toLowerCase().indexOf(query) < 0)
                 continue
@@ -178,6 +182,16 @@ Item {
                 delta = -delta
             return delta !== 0 ? delta : root.compareNames(a.name, b.name)
         })
+        if (filterMode === "folder" && query.length === 0) {
+            var subs = []
+            for (var f = 0; f < folderList.length; f++) {
+                if (appState.programFolderParent(folderList[f]).toLowerCase() === filterFolder.toLowerCase())
+                    subs.push({ isFolder: true, programIndex: -2, folder: folderList[f],
+                                name: appState.programFolderLeaf(folderList[f]),
+                                count: folderCounts.folders[folderList[f].toLowerCase()] || 0 })
+            }
+            out = subs.concat(out)
+        }
         return out
     }
 
@@ -978,11 +992,53 @@ Item {
                 MouseArea {
                     id: rowMouse
                     anchors.fill: parent
+                    enabled: !modelData.isFolder
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.pickedIndex = modelData.programIndex
                     onDoubleClicked: {
                         root.pickedIndex = modelData.programIndex
                         root.openPicked()
+                    }
+                }
+
+                // Subfolder row: covers the program layout, opens the folder.
+                Rectangle {
+                    visible: modelData.isFolder === true
+                    objectName: visible ? "programs-subfolder-row-" + modelData.folder : ""
+                    anchors.fill: parent
+                    radius: 5
+                    color: subMouse.pressed ? "#FEF3C7" : "#FFFBEB"
+                    border.width: 1
+                    border.color: "#FDE68A"
+                    FolderGlyph {
+                        x: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        tint: root.amberAccent
+                    }
+                    Text {
+                        x: 44
+                        width: parent.width - 44 - 250
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.isFolder ? modelData.name : ""
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: root.ink
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 18
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.isFolder ? qsTr("%n program(s)  \u203A", "", modelData.count) : ""
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: root.textSecondary
+                    }
+                    MouseArea {
+                        id: subMouse
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.selectFilter("folder", modelData.folder)
                     }
                 }
             }
