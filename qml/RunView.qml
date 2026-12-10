@@ -2973,60 +2973,77 @@ Item {
                         ? "Programmed " + angleCorrectionModal.info.desired.toFixed(1) + "° · measured angle:" : ""
                     color: "#D6D3D1"; font.pixelSize: 12
                 }
+                Text { text: qsTr("MEASURED FROM"); color: "#A8A29E"; font.pixelSize: 11; font.bold: true; font.letterSpacing: 1 }
+                // Measurement side: two selectable cards, each with its own profile
+                // diagram highlighting the arc the protractor reads.
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
-                    SimButton {
-                        objectName: "run-angle-correction-side-external"
-                        Layout.fillWidth: true; height: 30
-                        label: "EXTERNAL"
-                        base: angleCorrectionModal.side === "external" ? "#0E7490" : "#374151"
-                        onClicked: angleCorrectionModal.setSide("external")
-                    }
-                    SimButton {
-                        objectName: "run-angle-correction-side-internal"
-                        Layout.fillWidth: true; height: 30
-                        label: "INTERNAL"
-                        base: angleCorrectionModal.side === "internal" ? "#0E7490" : "#374151"
-                        onClicked: angleCorrectionModal.setSide("internal")
-                    }
-                }
-                // Where the protractor reads: profile of the bent part with the measured arc.
-                Canvas {
-                    id: angleSideDiagram
-                    objectName: "run-angle-correction-diagram"
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 100
-                    property string side: angleCorrectionModal.side
-                    property real reading: angleCorrectionModal.measured
-                    property real included: angleCorrectionModal.effectiveMeasured
-                    onSideChanged: requestPaint()
-                    onReadingChanged: requestPaint()
-                    onWidthChanged: requestPaint()
-                    onPaint: {
-                        var ctx = getContext("2d")
-                        ctx.reset()
-                        var inc = Math.max(5, Math.min(175, included)) * Math.PI / 180
-                        var cx = width / 2, cy = height - 14, L = 80
-                        // Leg A along +x, leg B rotated by the included angle.
-                        var bx = cx + L * Math.cos(-inc), by = cy + L * Math.sin(-inc)
-                        ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.strokeStyle = "#A8A29E"
-                        ctx.beginPath(); ctx.moveTo(cx + L, cy); ctx.lineTo(cx, cy); ctx.lineTo(bx, by); ctx.stroke()
-                        ctx.lineWidth = 2; ctx.strokeStyle = "#22D3EE"; ctx.fillStyle = "#22D3EE"
-                        ctx.beginPath()
-                        if (side === "internal") {
-                            // Supplement: from leg B to the extension of leg A.
-                            ctx.setLineDash([4, 3])
-                            ctx.moveTo(cx, cy); ctx.lineTo(cx - L * 0.7, cy); ctx.stroke()
-                            ctx.setLineDash([])
-                            ctx.beginPath(); ctx.arc(cx, cy, 34, -Math.PI, -inc, false)
-                        } else {
-                            ctx.arc(cx, cy, 34, -inc, 0, false)
+                    spacing: 8
+                    Repeater {
+                        model: ["external", "internal"]
+                        delegate: Rectangle {
+                            id: sideCard
+                            required property string modelData
+                            readonly property bool selected: angleCorrectionModal.side === modelData
+                            objectName: "run-angle-correction-side-" + modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 92
+                            radius: 6
+                            color: selected ? "#083344" : "#292524"
+                            border.color: selected ? "#22D3EE" : "#44403C"
+                            border.width: selected ? 2 : 1
+                            TapHandler { onTapped: angleCorrectionModal.setSide(sideCard.modelData) }
+                            Canvas {
+                                id: sideDiagram
+                                anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
+                                anchors.margins: 6
+                                width: 78
+                                property bool active: sideCard.selected
+                                property real included: angleCorrectionModal.effectiveMeasured
+                                onActiveChanged: requestPaint()
+                                onIncludedChanged: requestPaint()
+                                onPaint: {
+                                    var ctx = getContext("2d")
+                                    ctx.reset()
+                                    var inc = Math.max(20, Math.min(160, included)) * Math.PI / 180
+                                    var cx = width * 0.42, cy = height - 10, L = 40
+                                    ctx.lineCap = "round"; ctx.lineWidth = 5
+                                    ctx.strokeStyle = active ? "#D6D3D1" : "#78716C"
+                                    ctx.beginPath(); ctx.moveTo(cx + L, cy); ctx.lineTo(cx, cy)
+                                    ctx.lineTo(cx + L * Math.cos(-inc), cy + L * Math.sin(-inc)); ctx.stroke()
+                                    ctx.lineWidth = 2.5; ctx.strokeStyle = active ? "#22D3EE" : "#57534E"
+                                    ctx.beginPath()
+                                    if (sideCard.modelData === "internal") {
+                                        ctx.setLineDash([3, 3])
+                                        ctx.moveTo(cx, cy); ctx.lineTo(cx - L * 0.8, cy); ctx.stroke()
+                                        ctx.setLineDash([])
+                                        ctx.beginPath(); ctx.arc(cx, cy, 20, -Math.PI, -inc, false)
+                                    } else {
+                                        ctx.arc(cx, cy, 20, -inc, 0, false)
+                                    }
+                                    ctx.stroke()
+                                }
+                            }
+                            Column {
+                                anchors.left: sideDiagram.right; anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.leftMargin: 6; anchors.rightMargin: 8
+                                spacing: 2
+                                Text {
+                                    text: sideCard.modelData === "external" ? qsTr("EXTERNAL") : qsTr("INTERNAL")
+                                    color: sideCard.selected ? "#CFFAFE" : "#A8A29E"
+                                    font.bold: true; font.pixelSize: 13
+                                }
+                                Text {
+                                    readonly property real v: angleCorrectionModal.info
+                                        ? (sideCard.modelData === "internal" ? 180 - angleCorrectionModal.info.desired
+                                                                             : angleCorrectionModal.info.desired) : 0
+                                    text: qsTr("target ") + v.toFixed(1) + "°"
+                                    color: sideCard.selected ? "#67E8F9" : "#78716C"
+                                    font.pixelSize: 11
+                                }
+                            }
                         }
-                        ctx.stroke()
-                        var mid = side === "internal" ? -(Math.PI + inc) / 2 : -inc / 2
-                        ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center"
-                        ctx.fillText(reading.toFixed(1) + "°", cx + 54 * Math.cos(mid), cy + 54 * Math.sin(mid) + 4)
                     }
                 }
                 RowLayout {

@@ -9,3 +9,6 @@ EXTERNAL / INTERNAL toggle with a profile diagram showing where the protractor r
 - INTERNAL: the reading is the supplement; the app uses `180 - reading`.
 Switching side converts the current value so it represents the same physical bend.
 
+
+UI: 'MEASURED FROM' label with two selectable cards (mini profile + arc, name, target angle for that side); selected card highlighted in cyan.
+
