@@ -2920,14 +2920,23 @@ Item {
         property var info: null
         property real measured: 90
         property string target: "program"
+        // "external": reading equals the programmed angle convention.
+        // "internal": reading is the supplement (180° - programmed convention).
+        property string side: "external"
+        readonly property real effectiveMeasured: side === "internal" ? 180 - measured : measured
         readonly property real currentSigned: !info ? 0
             : (target === "material" ? info.materialSignedCompensation : info.programSignedCompensation)
         readonly property real nextSigned: info
-            ? Math.round((currentSigned - (measured - info.desired)) * 100) / 100 : 0
+            ? Math.round((currentSigned - (effectiveMeasured - info.desired)) * 100) / 100 : 0
+        function setSide(s) {
+            if (s === side) return
+            measured = Math.round((180 - measured) * 10) / 10
+            side = s
+        }
         function open() {
             info = appState ? appState.angleCorrectionInfo() : null
             if (!info) return
-            measured = info.desired
+            measured = side === "internal" ? 180 - info.desired : info.desired
             target = info.materialOverride ? "material" : "program"
             visible = true
         }
@@ -2944,7 +2953,7 @@ Item {
         Rectangle {
             anchors.centerIn: parent
             width: 400
-            height: 320
+            height: 470
             radius: 8
             color: "#1C1917"
             border.color: "#7C3AED"
@@ -2963,6 +2972,62 @@ Item {
                     text: angleCorrectionModal.info
                         ? "Programmed " + angleCorrectionModal.info.desired.toFixed(1) + "° · measured angle:" : ""
                     color: "#D6D3D1"; font.pixelSize: 12
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    SimButton {
+                        objectName: "run-angle-correction-side-external"
+                        Layout.fillWidth: true; height: 30
+                        label: "EXTERNAL"
+                        base: angleCorrectionModal.side === "external" ? "#0E7490" : "#374151"
+                        onClicked: angleCorrectionModal.setSide("external")
+                    }
+                    SimButton {
+                        objectName: "run-angle-correction-side-internal"
+                        Layout.fillWidth: true; height: 30
+                        label: "INTERNAL"
+                        base: angleCorrectionModal.side === "internal" ? "#0E7490" : "#374151"
+                        onClicked: angleCorrectionModal.setSide("internal")
+                    }
+                }
+                // Where the protractor reads: profile of the bent part with the measured arc.
+                Canvas {
+                    id: angleSideDiagram
+                    objectName: "run-angle-correction-diagram"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 100
+                    property string side: angleCorrectionModal.side
+                    property real reading: angleCorrectionModal.measured
+                    property real included: angleCorrectionModal.effectiveMeasured
+                    onSideChanged: requestPaint()
+                    onReadingChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        ctx.reset()
+                        var inc = Math.max(5, Math.min(175, included)) * Math.PI / 180
+                        var cx = width / 2, cy = height - 14, L = 80
+                        // Leg A along +x, leg B rotated by the included angle.
+                        var bx = cx + L * Math.cos(-inc), by = cy + L * Math.sin(-inc)
+                        ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.strokeStyle = "#A8A29E"
+                        ctx.beginPath(); ctx.moveTo(cx + L, cy); ctx.lineTo(cx, cy); ctx.lineTo(bx, by); ctx.stroke()
+                        ctx.lineWidth = 2; ctx.strokeStyle = "#22D3EE"; ctx.fillStyle = "#22D3EE"
+                        ctx.beginPath()
+                        if (side === "internal") {
+                            // Supplement: from leg B to the extension of leg A.
+                            ctx.setLineDash([4, 3])
+                            ctx.moveTo(cx, cy); ctx.lineTo(cx - L * 0.7, cy); ctx.stroke()
+                            ctx.setLineDash([])
+                            ctx.beginPath(); ctx.arc(cx, cy, 34, -Math.PI, -inc, false)
+                        } else {
+                            ctx.arc(cx, cy, 34, -inc, 0, false)
+                        }
+                        ctx.stroke()
+                        var mid = side === "internal" ? -(Math.PI + inc) / 2 : -inc / 2
+                        ctx.font = "bold 13px sans-serif"; ctx.textAlign = "center"
+                        ctx.fillText(reading.toFixed(1) + "°", cx + 54 * Math.cos(mid), cy + 54 * Math.sin(mid) + 4)
+                    }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -3036,7 +3101,7 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     readonly property real err: angleCorrectionModal.info
-                        ? angleCorrectionModal.measured - angleCorrectionModal.info.desired : 0
+                        ? angleCorrectionModal.effectiveMeasured - angleCorrectionModal.info.desired : 0
                     text: !angleCorrectionModal.info ? ""
                         : Math.abs(err) < 0.05 ? "On target: no change."
                         : (err > 0 ? "Under-bent (open) by " : "Over-bent (closed) by ") + Math.abs(err).toFixed(1)
@@ -3055,8 +3120,8 @@ Item {
                     SimButton {
                         objectName: "run-angle-correction-apply"
                         Layout.fillWidth: true; height: 38; label: "APPLY"; base: "#16A34A"
-                        enabledState: !!angleCorrectionModal.info && Math.abs(angleCorrectionModal.measured - angleCorrectionModal.info.desired) >= 0.05
-                        onClicked: if (appState && appState.applyMeasuredAngleCorrection(angleCorrectionModal.measured, angleCorrectionModal.target)) angleCorrectionModal.visible = false
+                        enabledState: !!angleCorrectionModal.info && Math.abs(angleCorrectionModal.effectiveMeasured - angleCorrectionModal.info.desired) >= 0.05
+                        onClicked: if (appState && appState.applyMeasuredAngleCorrection(angleCorrectionModal.effectiveMeasured, angleCorrectionModal.target)) angleCorrectionModal.visible = false
                     }
                 }
             }
