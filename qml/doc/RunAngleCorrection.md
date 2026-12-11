@@ -15,3 +15,6 @@ UI: 'MEASURED FROM' label with two selectable cards (mini profile + arc, name, t
 
 Component: `qml/RunAngleCorrectionModal.qml` (instanced by RunView as `angleCorrectionModal`). `openPreview(sample)` opens it with sample info; the local V11 designer uses it under SCREEN POPUPS & MENUS > Run Angle Correction.
 
+
+Design (2026-12-10): V11 two-column layout ported from the local designer candidate (EXTERNAL = outside arc, INTERNAL = inside arc; full-bleed footer).
+
