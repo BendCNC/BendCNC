@@ -2742,8 +2742,8 @@ Item {
             ? (Math.abs(dwell - Math.round(dwell)) < 0.05 ? String(Math.round(dwell)) : dwell.toFixed(1)) + " s"
             : qsTr("OFF")
         radius: 4
-        color: "#030712"
-        border.color: holding ? "#F59E0B" : "#374151"
+        color: holding ? "#D97706" : "#030712"
+        border.color: holding ? "#D97706" : "#374151"
         border.width: 1
         opacity: enabledState ? 1.0 : 0.45
 
@@ -2753,14 +2753,14 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: dwellRoot.displayText
-                color: dwellRoot.holding ? "#FBBF24" : "#64748B"
+                color: dwellRoot.holding ? "white" : "#64748B"
                 font.bold: true
                 font.pixelSize: 15
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: dwellRoot.holding ? qsTr("DWELL HOLD") : qsTr("DWELL OFF")
-                color: dwellRoot.holding ? "#D97706" : "#475569"
+                color: dwellRoot.holding ? "#FEF3C7" : "#475569"
                 font.bold: true
                 font.pixelSize: 11
             }
@@ -2842,6 +2842,7 @@ Item {
             ModeOption {
                 objectName: "bend-mode-program-once-option"
                 label: qsTr("PROGRAM BEND")
+                selectedColor: "#2B7FB5"
                 selected: bendModeRoot.mode === "PROGRAM_BEND_MODE"
                 enabledState: bendModeRoot.enabledState && bendModeRoot.multipleBends
                 onClicked: bendModeRoot.modeRequested("PROGRAM_BEND_MODE")
@@ -2849,6 +2850,7 @@ Item {
             ModeOption {
                 objectName: "bend-mode-single-once-option"
                 label: qsTr("SINGLE BEND")
+                selectedColor: "#0F8A7E"
                 selected: bendModeRoot.mode === "SINGLE_BEND_MODE"
                 enabledState: bendModeRoot.enabledState
                 onClicked: bendModeRoot.modeRequested("SINGLE_BEND_MODE")
@@ -2856,6 +2858,7 @@ Item {
             ModeOption {
                 objectName: "bend-mode-program-loop-option"
                 label: qsTr("PROGRAM LOOP")
+                selectedColor: "#7C3AED"
                 selected: bendModeRoot.mode === "PROGRAM_BEND_LOOP"
                 enabledState: bendModeRoot.enabledState && bendModeRoot.multipleBends
                 onClicked: bendModeRoot.modeRequested("PROGRAM_BEND_LOOP")
@@ -2863,6 +2866,7 @@ Item {
             ModeOption {
                 objectName: "bend-mode-single-repeat-option"
                 label: qsTr("SINGLE REPEAT")
+                selectedColor: "#C2410C"
                 selected: bendModeRoot.mode === "SINGLE_BEND_REPEAT"
                 enabledState: bendModeRoot.enabledState
                 onClicked: bendModeRoot.modeRequested("SINGLE_BEND_REPEAT")
@@ -2876,12 +2880,13 @@ Item {
         property string label: ""
         property bool selected: false
         property bool enabledState: true
+        property color selectedColor: "#2B7FB5"
         Layout.fillWidth: true
         Layout.fillHeight: true
         radius: 4
         // Selected = solid fill (no outline accent), like the AUTO CLAMP ON badge.
-        color: selected ? "#2B7FB5" : (modeOptionMouse.containsMouse && enabledState ? "#1F2937" : "#111827")
-        border.color: selected ? "#2B7FB5" : "#374151"
+        color: selected ? selectedColor : (modeOptionMouse.containsMouse && enabledState ? "#1F2937" : "#111827")
+        border.color: selected ? selectedColor : "#374151"
         border.width: 1
         opacity: enabledState ? 1.0 : 0.35
 

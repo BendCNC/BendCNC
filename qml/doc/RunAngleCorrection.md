@@ -23,3 +23,6 @@ Design (2026-12-10): V11 two-column layout ported from the local designer candid
 
 `RunView.qml` `ModeOption` (PROGRAM BEND / SINGLE BEND / PROGRAM LOOP / SINGLE REPEAT): the selected option is a solid blue fill (#2B7FB5) with a white dot; positions and sizes are unchanged.
 
+
+Update: each cycle mode has its own solid selected colour (PROGRAM BEND #2B7FB5 blue, SINGLE BEND #0F8A7E teal, PROGRAM LOOP #7C3AED violet, SINGLE REPEAT #C2410C orange). DWELL HOLD tile is solid amber #D97706 with white text when active.
+
