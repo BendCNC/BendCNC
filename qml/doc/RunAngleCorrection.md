@@ -12,3 +12,6 @@ Switching side converts the current value so it represents the same physical ben
 
 UI: 'MEASURED FROM' label with two selectable cards (mini profile + arc, name, target angle for that side); selected card highlighted in cyan.
 
+
+Component: `qml/RunAngleCorrectionModal.qml` (instanced by RunView as `angleCorrectionModal`). `openPreview(sample)` opens it with sample info; the local V11 designer uses it under SCREEN POPUPS & MENUS > Run Angle Correction.
+

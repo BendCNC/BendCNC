@@ -185,6 +185,7 @@ qt_add_qml_module(prototype
         qml/ColumnRightView.qml
         qml/RunView.qml
         qml/RunToolChangePanel.qml
+        qml/RunAngleCorrectionModal.qml
         qml/LiveIsometricViewCube.qml
         qml/RunExecutionCanvas.qml
         qml/NativeRunExecutionLayer.qml
