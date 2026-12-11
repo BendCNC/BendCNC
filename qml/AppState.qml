@@ -659,6 +659,8 @@ QtObject {
             appState.lastValidDistanceToGo = Number(appState.machineControl.ramDistanceToGo)
         }
         function onTelemetryChanged() {
+            if (appState.manualRepeatAwaitPedalRelease)
+                appState.resumeManualRepeatStrokeAfterRelease()
             if (appState.manualMeasurementSampler.running)
                 appState.sampleManualMeasurement()
         }
@@ -1020,7 +1022,20 @@ QtObject {
         log("MANUAL", "Tonnage hold target " + next.toFixed(1) + " T (palm " + (delta < 0 ? "left" : "right") + ")")
         return true
     }
+    property bool manualRepeatAwaitPedalRelease: false
+    function manualStrokePedalHeld() {
+        return bendJogPedal || !!(machineControl && machineControl.bendPedal)
+    }
+    function resumeManualRepeatStrokeAfterRelease() {
+        if (!manualRepeatAwaitPedalRelease || manualStrokePedalHeld())
+            return
+        manualRepeatAwaitPedalRelease = false
+        if (manualRepeatStroke && manualPendingOperation === "")
+            manualAction("stroke")
+    }
+    onManualRepeatStrokeChanged: if (!manualRepeatStroke) manualRepeatAwaitPedalRelease = false
     onBendJogPedalChanged: {
+        resumeManualRepeatStrokeAfterRelease()
         handleRunToolChangePedal()
         if (physicalRunWaitAction === "NEXT_BEND_PEDAL_TAP")
             processPhysicalRunOperatorGate()
@@ -9315,8 +9330,14 @@ QtObject {
 
         var repeatAction = manualPendingAction
         clearManualPending()
-        if (repeatAction === "stroke" && manualRepeatStroke)
-            Qt.callLater(function() { manualAction("stroke") })
+        if (repeatAction === "stroke" && manualRepeatStroke) {
+            // A held pedal must not chain strokes: re-arm only after release,
+            // so the next stroke needs a fresh tap.
+            if (manualStrokePedalHeld())
+                manualRepeatAwaitPedalRelease = true
+            else
+                Qt.callLater(function() { manualAction("stroke") })
+        }
         else if (repeatAction === "jog-down" && manualRepeatJog
                  && ramPositionY1 - manualJogStep >= -4.0)
             Qt.callLater(function() { manualAction("jog-down") })
