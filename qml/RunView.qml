@@ -2879,9 +2879,10 @@ Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
         radius: 4
-        color: selected ? "#78350F" : (modeOptionMouse.containsMouse && enabledState ? "#1F2937" : "#111827")
-        border.color: selected ? "#F59E0B" : "#374151"
-        border.width: selected ? 1.5 : 1
+        // Selected = solid fill (no outline accent), like the AUTO CLAMP ON badge.
+        color: selected ? "#2B7FB5" : (modeOptionMouse.containsMouse && enabledState ? "#1F2937" : "#111827")
+        border.color: selected ? "#2B7FB5" : "#374151"
+        border.width: 1
         opacity: enabledState ? 1.0 : 0.35
 
         Row {
@@ -2892,7 +2893,7 @@ Item {
                 width: 8
                 height: 8
                 radius: 4
-                color: modeOptionRoot.selected ? "#F59E0B" : "#475569"
+                color: modeOptionRoot.selected ? "white" : "#475569"
             }
             Text {
                 text: modeOptionRoot.label

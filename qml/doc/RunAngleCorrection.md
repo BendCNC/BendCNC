@@ -18,3 +18,8 @@ Component: `qml/RunAngleCorrectionModal.qml` (instanced by RunView as `angleCorr
 
 Design (2026-12-10): V11 two-column layout ported from the local designer candidate (EXTERNAL = outside arc, INTERNAL = inside arc; full-bleed footer).
 
+
+## RUN cycle buttons (2026-12-10)
+
+`RunView.qml` `ModeOption` (PROGRAM BEND / SINGLE BEND / PROGRAM LOOP / SINGLE REPEAT): the selected option is a solid blue fill (#2B7FB5) with a white dot; positions and sizes are unchanged.
+
