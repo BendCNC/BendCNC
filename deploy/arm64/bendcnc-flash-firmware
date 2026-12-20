@@ -11,8 +11,11 @@ ORIGINAL_IMAGE="$STATE_DIR/approved-original-v1.1.bin"
 ORIGINAL_SHA256=c9c3564be37c300f864b8aab22a6ad2b7a9e9a20a95474504dadb6aaad0b8426
 KIOSK_SERVICE=bendcnc-qt-kiosk.service
 DFU_VID_PID=2341:0369
+# The Press controller is the only Uno R4 (2341:0069) on a BendCNC machine,
+# the same USB role the app uses (SerialDeviceDiscovery). The back gauge is an
+# Uno R3 / 16D0:0EFB board and is never matched, so it is never flashed. No
+# per-board serial is pinned: any licensed machine's Press board is accepted.
 RUNTIME_VID_PID=2341:0069
-PRESS_RUNTIME_SERIAL_SHORT=320B210B33313939300A33334B572EBF
 SYSFS_ROOT=${BENDCNC_FLASH_SYSFS_ROOT:-/sys}
 DFU_WAIT_SECONDS=${BENDCNC_FLASH_DFU_WAIT_SECONDS:-20}
 
@@ -81,22 +84,18 @@ find_runtime_port() {
     local device
     local vendor
     local model
-    local serial_short
     for device in /dev/ttyACM*; do
         [[ -e $device ]] || continue
         vendor=$(udevadm info -q property -n "$device" 2>/dev/null |
             sed -n 's/^ID_VENDOR_ID=//p' | tail -n 1)
         model=$(udevadm info -q property -n "$device" 2>/dev/null |
             sed -n 's/^ID_MODEL_ID=//p' | tail -n 1)
-        serial_short=$(udevadm info -q property -n "$device" 2>/dev/null |
-            sed -n 's/^ID_SERIAL_SHORT=//p' | tail -n 1)
-        if [[ ${vendor,,}:${model,,} == "$RUNTIME_VID_PID" &&
-              $serial_short == "$PRESS_RUNTIME_SERIAL_SHORT" ]]; then
+        if [[ ${vendor,,}:${model,,} == "$RUNTIME_VID_PID" ]]; then
             found+=("$device")
         fi
     done
     if (( ${#found[@]} != 1 )); then
-        echo "Expected exactly one pinned Press Uno R4 runtime port, found ${#found[@]}" >&2
+        echo "Expected exactly one Press Uno R4 runtime port, found ${#found[@]}" >&2
         return 1
     fi
     printf '%s\n' "${found[0]}"
@@ -178,7 +177,7 @@ bound_press_path() {
     local physical_path
     port=$(find_runtime_port) || return 1
     physical_path=$(usb_physical_path_for_port "$port") || {
-        echo "Cannot resolve stable USB path for pinned Press Uno R4: $port" >&2
+        echo "Cannot resolve stable USB path for Press Uno R4: $port" >&2
         return 1
     }
     printf '%s\n' "$physical_path"
@@ -187,7 +186,7 @@ bound_press_path() {
 enter_dfu_at_bound_path() {
     local port=$1
     local physical_path=$2
-    # A failed primary transfer can leave the pinned Press in DFU. This is the
+    # A failed primary transfer can leave the Press in DFU. This is the
     # only existing-DFU case accepted, and only after runtime-derived binding.
     if dfu_present_at_path "$physical_path"; then
         assert_dfu_only_at_path "$physical_path"
@@ -287,11 +286,11 @@ flash_image() {
         port=''
     elif port=$(find_runtime_port 2>/dev/null); then
         [[ $(usb_physical_path_for_port "$port") == "$physical_path" ]] || {
-            echo 'Pinned Press runtime path changed before DFU; refusing flash.' >&2
+            echo 'Press runtime path changed before DFU; refusing flash.' >&2
             return 1
         }
     else
-        echo 'Pinned Press is neither at its runtime path nor at its bound DFU path.' >&2
+        echo 'Press is neither at its runtime path nor at its bound DFU path.' >&2
         return 1
     fi
     if [[ -n ${port:-} ]]; then
@@ -333,9 +332,12 @@ preflight() {
         return 1
     fi
     local port
+    local serial_short
     port=$(find_runtime_port)
+    serial_short=$(udevadm info -q property -n "$port" 2>/dev/null |
+        sed -n 's/^ID_SERIAL_SHORT=//p' | tail -n 1)
     printf 'FLASHER_READY=1\nDFU_UTIL=%s\nUNO_RUNTIME_PORT=%s\nPRESS_SERIAL_SHORT=%s\nPRESS_USB_PATH=%s\nORIGINAL_SHA256=%s\nHELPER_SHA256=%s\n' \
-        "$(command -v dfu-util)" "$port" "$PRESS_RUNTIME_SERIAL_SHORT" "$(usb_physical_path_for_port "$port")" "$ORIGINAL_SHA256" "$(sha256sum "$0" | cut -d' ' -f1)"
+        "$(command -v dfu-util)" "$port" "${serial_short:-unknown}" "$(usb_physical_path_for_port "$port")" "$ORIGINAL_SHA256" "$(sha256sum "$0" | cut -d' ' -f1)"
 }
 
 queue_job() {
@@ -521,9 +523,19 @@ execute_job() {
         kiosk_stopped=1
     fi
     press_path=$(bound_press_path) || {
-        echo 'Could not bind the exact pinned Press runtime to a physical USB path.' >&2
+        echo 'Could not bind the Press runtime to a physical USB path.' >&2
         return 1
     }
+    # Identity gate: only a board answering as the Press firmware is flashed.
+    if (( ! TEST_MODE )); then
+        local identity_port
+        identity_port=$(find_runtime_port) || return 1
+        capture_version "$identity_port" "$destination/pre-flash-identity.txt" || return 1
+        grep -Eq '\[(LS-BEND|BENDCNC) v' "$destination/pre-flash-identity.txt" || {
+            echo "Uno R4 at $identity_port did not identify as the Press controller; refusing flash." >&2
+            return 1
+        }
+    fi
     if flash_image "$image" "$expected_version" "$capture_file" "$press_path"; then
         install -o root -g root -m 0644 "$image" "$STATE_DIR/last-applied.bin"
         applied_hash=$(sha256sum "$STATE_DIR/last-applied.bin" | cut -d' ' -f1)
