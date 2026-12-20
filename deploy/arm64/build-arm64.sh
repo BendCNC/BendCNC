@@ -92,10 +92,15 @@ docker run --rm -v "$PL/runtime/python:/t" python:3.10-slim pip install -q --no-
     --implementation cp --only-binary=:all: shapely==2.1.2 numpy==2.2.6 networkx==3.4.2
 docker run --rm -v "$PL:/p" alpine chown -R "$(id -u):$(id -g)" /p
 tar -rf "$OUT/bendcnc-qt-arm64.tar" -C "$CTX/planner" sequence-planner
+# Root helpers refreshed by bendcnc-deploy-kiosk on future updates (LF only).
+mkdir -p "$CTX/sys/system-helpers"
+tr -d '\r' < "$HERE/bendcnc-flash-firmware" > "$CTX/sys/system-helpers/bendcnc-flash-firmware"
+tar -rf "$OUT/bendcnc-qt-arm64.tar" -C "$CTX/sys" system-helpers
 tar -tf "$OUT/bendcnc-qt-arm64.tar" > "$CTX/list.txt"
 grep -qx prototype "$CTX/list.txt" && grep -q 'assets/Dies/.*\.bcg$' "$CTX/list.txt"
 grep -qx 'sequence-planner/tools/plan_sequence.mjs' "$CTX/list.txt" && grep -qx 'sequence-planner/runtime/node/bin/node' "$CTX/list.txt"
 grep -q '^sequence-planner/runtime/python/shapely/' "$CTX/list.txt"
+grep -qx 'system-helpers/bendcnc-flash-firmware' "$CTX/list.txt"
 # bendcnc-deploy-kiosk rejects anything that is not a regular file or directory.
 ! tar -tvf "$OUT/bendcnc-qt-arm64.tar" | grep -qv '^[-d]' || { echo "bundle contains links/special files" >&2; exit 1; }
 sha256sum "$OUT/bendcnc-qt-arm64.tar" | tee "$OUT/bendcnc-qt-arm64.tar.sha256"

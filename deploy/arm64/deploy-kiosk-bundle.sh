@@ -191,6 +191,23 @@ if ! start_and_verify_kiosk; then
     rollback_deployment 1
 fi
 
+# Refresh the root firmware flasher shipped with the (sha256-verified) bundle.
+# Best effort: a bad helper never fails the app deployment or replaces a good one.
+HELPER_SRC="$APP_DIR/system-helpers/bendcnc-flash-firmware"
+HELPER_DST=/usr/local/sbin/bendcnc-flash-firmware
+if [[ -f "$HELPER_SRC" ]]; then
+    if ! grep -q $'\r' "$HELPER_SRC" && bash -n "$HELPER_SRC" \
+            && grep -q '^RUNTIME_VID_PID=2341:0069$' "$HELPER_SRC"; then
+        if ! cmp -s "$HELPER_SRC" "$HELPER_DST"; then
+            install -o root -g root -m 0755 "$HELPER_SRC" "$HELPER_DST.new" \
+                && mv -f "$HELPER_DST.new" "$HELPER_DST" \
+                && echo "FLASHER-HELPER-UPDATED sha256=$(sha256sum "$HELPER_DST" | cut -d' ' -f1)"
+        fi
+    else
+        echo "WARNING: bundled flasher helper failed validation; kept installed helper." >&2
+    fi
+fi
+
 trap - ERR INT TERM
 rm -rf "$PRIVATE_STAGE"
 PRIVATE_STAGE=""

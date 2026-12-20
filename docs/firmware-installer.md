@@ -20,9 +20,12 @@ Firmware.
 
 ## Delivery
 
-App updates (`bendcnc-app-update` → `bendcnc-deploy-kiosk`) only replace
-`/data/bendcnc-qt`; they do not refresh this helper. New SD images embed it.
-Existing machines need a one-time install:
+The app bundle ships `system-helpers/bendcnc-flash-firmware`. Since 2026-12-20,
+`bendcnc-deploy-kiosk` installs it (root, after the sha256-verified bundle has
+started) when it passes `bash -n`, has no CR and is a Press flasher; otherwise
+the installed helper is kept. This only works on images that already have the
+new `bendcnc-deploy-kiosk` (SD images built from 2026-12-20). Older machines
+need the new SD image or a one-time install:
 
 ```sh
 sudo install -m 0755 -o root -g root bendcnc-flash-firmware /usr/local/sbin/bendcnc-flash-firmware
