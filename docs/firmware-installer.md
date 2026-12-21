@@ -27,6 +27,11 @@ the installed helper is kept. This only works on images that already have the
 new `bendcnc-deploy-kiosk` (SD images built from 2026-12-20). Older machines
 need the new SD image or a one-time install:
 
+First image with the fix: `26.12.20.1` (R2 `images/bendcnc-orangepi3b-26.12.20.1.img.xz`,
+sha256 `7ffb270b…638c`). Website download = license server: upload to R2 bucket
+`bendcnc-releases`, then `flyctl secrets set -a bendcnc-license IMAGE_KEY/IMAGE_SHA256/
+IMAGE_SIZE/IMAGE_VERSION/IMAGE_DATE` (check `/downloads.json`).
+
 ```sh
 sudo install -m 0755 -o root -g root bendcnc-flash-firmware /usr/local/sbin/bendcnc-flash-firmware
 ```
