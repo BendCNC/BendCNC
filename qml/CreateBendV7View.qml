@@ -12,5 +12,7 @@ FocusScope {
         anchors.fill: parent
         appState: root.appState
         focus: true
+        show2DWizardButton: true
+        onOpen2DWizardRequested: if (root.appState) root.appState.bend2DWizardOpen = true
     }
 }

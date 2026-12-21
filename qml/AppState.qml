@@ -800,6 +800,9 @@ QtObject {
     property bool runProgramEditing: false
     property string runProgramNameDraft: activeProgram
     property bool legacyRunUiEnabled: false
+    // 3D bend tag style shown by the 2D profile wizard: CLASSIC | STENCIL | EDGE | HYBRID.
+    property string bendTagStyle: "HYBRID"
+    property bool bend2DWizardOpen: false
     // Traditional 2D Placement is retired; LIVE (3D) is the default scene.
     property string runSceneMode: "LIVE"
     property bool runBendListVisible: false
@@ -1659,6 +1662,8 @@ QtObject {
         // The Settings toggle was removed; never strand a press in the legacy
         // layout from an old persisted value (--legacy-run CLI still applies).
         legacyRunUiEnabled = false
+        var tagStyle = String(persistentSettings.value("bendTagStyle", "HYBRID") || "HYBRID").toUpperCase()
+        bendTagStyle = ["CLASSIC", "STENCIL", "EDGE", "HYBRID"].indexOf(tagStyle) >= 0 ? tagStyle : "HYBRID"
         runPreviewDebugLogsEnabled = model.runPreviewDebugLogsEnabled === true
         runPreviewDebugOverlaysEnabled = model.runPreviewDebugOverlaysEnabled === true
         var contourMode = model.runFlatPatternContourRenderer !== undefined ? String(model.runFlatPatternContourRenderer).toLowerCase() : "classic"
@@ -3773,6 +3778,88 @@ QtObject {
         persistentSettings.sync()
         log("SETTINGS", "Persisted Legacy Run UI in Qt settings " + (legacyRunUiEnabled ? "enabled" : "disabled"))
         persistLocalSetting("legacyRunUiEnabled", legacyRunUiEnabled)
+    }
+
+    function setBendTagStyle(style) {
+        var next = String(style || "").toUpperCase()
+        if (["CLASSIC", "STENCIL", "EDGE", "HYBRID"].indexOf(next) < 0 || next === bendTagStyle)
+            return
+        bendTagStyle = next
+        persistentSettings.setValue("bendTagStyle", next)
+        persistentSettings.sync()
+        log("SETTINGS", "3D bend tag style " + next)
+    }
+
+    function findToolForWizard(items, id, name) {
+        var hit = findById(items, id)
+        if (hit || !items)
+            return hit
+        var wanted = String(name || "").trim().toLowerCase()
+        for (var i = 0; i < items.length; i++) {
+            if (String(items[i].name || "").trim().toLowerCase() === wanted)
+                return items[i]
+        }
+        return null
+    }
+
+    // Saves the 2D profile wizard output as a regular program (same record
+    // shape and START/CLAMP/FINAL calculation as CAD generation).
+    function generateWizardProgram(partName, wizardBends, previewJson) {
+        var source = wizardBends || []
+        if (source.length === 0) {
+            showAlarm("2D WIZARD", "The profile has no bends to generate.")
+            return false
+        }
+        var library = programToolingLibrary || {}
+        var programName = String(partName || "").trim() || "2D Profile"
+        var storedBends = storageBackendReady ? loadEntities("bends") : []
+        var out = []
+        for (var i = 0; i < source.length; i++) {
+            var wb = source[i]
+            var punch = findToolForWizard(library.punches, wb.punchId, wb.punch)
+            var die = findToolForWizard(library.dies, wb.dieId, wb.die)
+            var material = findToolForWizard(library.materials, wb.materialId, wb.material)
+            var thick = finiteNumber(wb.thickness, 0.06)
+            var angle = finiteNumber(wb.desiredBendAngle, finiteNumber(wb.angle, 90))
+            var width = finiteNumber(wb.bendLength, finiteNumber(wb.width, 12))
+            var calc = calcBendParity({ materialThickness: thick, bendWidth: width, desiredBendAngle: angle,
+                angleCompensation: 0, punchToMaterialClearance: 0.0306 }, punch, die, material)
+            if (!calc) {
+                showAlarm("2D WIZARD", "Bend " + (i + 1) + " cannot be calculated with the selected punch, die, material, and thickness.")
+                return false
+            }
+            var bgX = finiteNumber(wb.backGaugeXPosition, finiteNumber(wb.x, 0))
+            var bgR = finiteNumber(wb.backGaugeRPosition, finiteNumber(wb.r, 0))
+            out.push({
+                id: uniqueEntityId("bend", [storedBends, out]),
+                seq: i + 1, name: programName + "-#" + (i + 1),
+                angle: formatNumber(angle, 1, "90.0"), compensation: "0.0", state: "2D",
+                materialThickness: thick, desiredBendAngle: angle, angleCompensation: 0,
+                angleCompensationReversed: false, punchToMaterialClearance: 0.0306,
+                additionalRetractAfterBend: 0, bendWidth: width, width: formatNumber(width, 3, "0.000"),
+                backGaugeXPosition: bgX, backGaugeRPosition: bgR,
+                unfoldFlip: wb.unfoldPunchMirror === true, direction: "UP",
+                unfoldPlanned: wb.unfoldPlanned === true, unfoldPunchMirror: wb.unfoldPunchMirror === true,
+                backGaugeJogSpeed: 100,
+                x: formatNumber(bgX, 4, "0.0000"), r: formatNumber(bgR, 4, "0.0000"), speed: "100.000",
+                tonnage: formatNumber(finiteNumber(wb.tonnage, 0), 3, "0.000"),
+                thickness: formatNumber(thick, 4, "0.0000"),
+                material: material ? material.name : String(wb.material || ""),
+                materialId: material && material.id ? material.id : "",
+                punch: punch ? punch.name : String(wb.punch || "Punch"),
+                die: die ? die.name : String(wb.die || "Die"),
+                punchId: punch && punch.id ? punch.id : "", dieId: die && die.id ? die.id : "",
+                vdieValue: finiteNumber(wb.vdieValue, 0),
+                startPosition: formatNumber(calc.startSafetyClearance, 4, "0.0000"),
+                clampPosition: formatNumber(calc.clampPosition, 4, "0.0000"),
+                finalPosition: formatNumber(calc.inUseFinalBendPosition, 4, "0.0000"),
+                notes: "Generated by 2D profile wizard (" + programName + ")"
+            })
+        }
+        setActiveProgram(programName, out, "cad", String(previewJson || ""))
+        recordSandboxWrite("cad", "generate-2d-wizard", activeProgram + " (" + out.length + " bends)")
+        log("2D WIZARD", "Generated program \"" + activeProgram + "\" with " + out.length + " bends")
+        return true
     }
 
     function setActiveProgram(name, bends, source, cadPreviewJson) {

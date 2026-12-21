@@ -313,6 +313,17 @@ Item {
                             }
                         }
 
+                        SettingOptionRow {
+                            title: qsTr("3D Bend Tag Style")
+                            desc: qsTr("CLASSIC (boxes) · STENCIL (ISO metal) · EDGE (border) · HYBRID (ISO + 2D)")
+                            currentValue: root.appState ? root.appState.bendTagStyle : "HYBRID"
+                            options: ["CLASSIC", "STENCIL", "EDGE", "HYBRID"]
+                            onOptionSelected: function(opt) {
+                                if (root.appState)
+                                    root.appState.setBendTagStyle(opt)
+                            }
+                        }
+
                         SettingSwitchRow {
                             title: qsTr("CAD Engine Diagnostic Verbose Logs")
                             desc: qsTr("Outputs geometry transform traces to terminal log")

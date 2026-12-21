@@ -22,6 +22,8 @@ Item {
     id: root
     objectName: "create-bend-view bend-notes body button-append-new button-cancel button-compensation-direction button-create-new button-delete button-duplicate button-edit button-info button-open-vertical-diagram button-reset button-save combo-die combo-material combo-punch create-bend-press-toggle fields highlighted-text-field highlight-left-rounded icon-small item-selection label-overridden label-warning-orange label-warning-red measurement-text-field-override multi-icon panel-empty panel-warning-container pdm second-title small text-bend-notes text-bend-notes-bottom white-combo-box"
     property var appState: null
+    property bool show2DWizardButton: false
+    signal open2DWizardRequested()
 
     readonly property real sx: width / 864
     readonly property real sy: height / 638.4
@@ -118,6 +120,7 @@ Item {
     onSelectedDieIndexChanged: blueprintCanvas.requestPaint()
     onWidthChanged: blueprintCanvas.requestPaint()
     onHeightChanged: blueprintCanvas.requestPaint()
+
 
     function cloneValue(val) {
         if (val === undefined || val === null) return ({})
@@ -568,7 +571,32 @@ Item {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 82
+                    visible: root.show2DWizardButton
+                    Layout.preferredWidth: 106
+                    Layout.preferredHeight: 30
+                    radius: 5
+                    color: wizBtnMouse.pressed ? "#1E5F82" : "#2D83B2"
+                    border.color: "#38BDF8"
+                    border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        renderType: Text.NativeRendering
+                        text: "\u25F0  " + qsTr("2D WIZARD")
+                        font.family: root.uiFont
+                        font.pixelSize: 11
+                        font.bold: true
+                        color: "#FFFFFF"
+                    }
+                    MouseArea {
+                        id: wizBtnMouse
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.open2DWizardRequested()
+                    }
+                }
+
+                Rectangle {
+                    Layout.preferredWidth: 78
                     Layout.preferredHeight: 30
                     radius: 5
                     color: root.editingName ? root.slate : root.blue
@@ -592,7 +620,7 @@ Item {
                 }
 
                 Rectangle {
-                    Layout.preferredWidth: 76
+                    Layout.preferredWidth: 72
                     Layout.preferredHeight: 30
                     radius: 5
                     color: root.red

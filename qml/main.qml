@@ -1128,6 +1128,33 @@ ApplicationWindow {
                         Layout.fillHeight: true
                     }
                 }
+
+                // 2D profile wizard: expands over the left + right columns.
+                Loader {
+                    id: bend2DWizardLoader
+                    x: columnLeftHost.x
+                    y: columnLeftHost.y
+                    width: columnRightHost.x + columnRightHost.width - columnLeftHost.x
+                    height: columnLeftHost.height
+                    z: 50
+                    active: appState.bend2DWizardOpen
+                    source: "views/panels/V11Delem2DWizard.qml"
+                    onLoaded: {
+                        item.dataStore = Qt.binding(function() { return appState.programToolingLibrary })
+                        item.tagStyleMode = Qt.binding(function() { return appState.bendTagStyle })
+                    }
+                    Connections {
+                        target: bend2DWizardLoader.item
+                        function onCloseRequested() { appState.bend2DWizardOpen = false }
+                        function onGenerateRequested() {
+                            var w = bend2DWizardLoader.item
+                            if (appState.generateWizardProgram(w.partName, w.compiledProgramBends, w.compiledPreviewJson)) {
+                                appState.bend2DWizardOpen = false
+                                requestTabChange(0)
+                            }
+                        }
+                    }
+                }
             }
         }
         }
