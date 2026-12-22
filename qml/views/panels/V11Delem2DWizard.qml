@@ -3106,7 +3106,9 @@ Rectangle {
                             var ctx = getContext("2d")
                             ctx.reset()
                             var lbls = []
-                            textLabels = lbls
+                            // Clear with a distinct array: re-assigning the same array object
+                            // later would not emit textLabelsChanged and the Repeater stays empty.
+                            textLabels = []
                             var live = wizardLive3DLoader.item
                             var pg = wizard.livePartGeomRef
                             if (!live || !pg || !pg.bendAnchors || live.transitioning) return
