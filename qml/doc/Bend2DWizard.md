@@ -36,3 +36,5 @@ Production port of the designer `v11-gemini-precision` wizard.
   - tag-style validation and binding
   - wizard compilation
   - program generation (bends, preview JSON and final positions)
+
+- Sharpness: the offscreen layer/MultiEffect mask is enabled only during the open/close animation; at rest the wizard renders directly (sharp NativeRendering text) and four Canvas corner caps keep the rounded corners.

@@ -1147,7 +1147,9 @@ ApplicationWindow {
                     border.width: 1
                     clip: true
                     z: 50
-                    layer.enabled: visible
+                    // Offscreen layer (rounded mask) only while animating; at rest the
+                    // wizard renders directly so NativeRendering text stays sharp.
+                    layer.enabled: visible && (width < expandedWidth - 0.5 || opacity < 0.99)
                     layer.smooth: true
                     layer.effect: MultiEffect {
                         maskEnabled: true
@@ -1179,6 +1181,31 @@ ApplicationWindow {
                                 appState.bend2DWizardOpen = false
                                 requestTabChange(0)
                             }
+                        }
+                    }
+                }
+                // Corner caps keep the rounded silhouette when the layer mask is off.
+                Repeater {
+                    model: 4
+                    Canvas {
+                        readonly property bool capRight: index === 1 || index === 2
+                        readonly property bool capBottom: index >= 2
+                        width: bend2DWizardFrame.radius
+                        height: bend2DWizardFrame.radius
+                        x: capRight ? parent.width - width : 0
+                        y: capBottom ? parent.height - height : 0
+                        visible: !bend2DWizardFrame.layer.enabled
+                        onPaint: {
+                            var ctx = getContext("2d"), r = width
+                            var cx = capRight ? 0 : r, cy = capBottom ? 0 : r
+                            ctx.clearRect(0, 0, r, r)
+                            ctx.globalCompositeOperation = "source-over"
+                            ctx.fillStyle = paper
+                            ctx.fillRect(0, 0, r, r)
+                            ctx.globalCompositeOperation = "destination-out"
+                            ctx.beginPath()
+                            ctx.arc(cx, cy, r, 0, Math.PI * 2)
+                            ctx.fill()
                         }
                     }
                 }
