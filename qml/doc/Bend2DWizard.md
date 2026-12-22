@@ -38,3 +38,5 @@ Production port of the designer `v11-gemini-precision` wizard.
   - program generation (bends, preview JSON and final positions)
 
 - Sharpness: the offscreen layer/MultiEffect mask is enabled only during the open/close animation; at rest the wizard renders directly (sharp NativeRendering text) and four Canvas corner caps keep the rounded corners.
+
+- HiDPI: the wizard profile/tag canvases and the RUN preview canvas (`RunExecutionCanvas.previewCanvas`) set `canvasSize = size × Screen.devicePixelRatio` and scale the context, so they stay sharp under Windows scaling (125%). On the press (dpr 1) this is a no-op.
