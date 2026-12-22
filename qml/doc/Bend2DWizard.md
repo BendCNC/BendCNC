@@ -6,8 +6,10 @@ Production port of the designer `v11-gemini-precision` wizard.
 - CREATE BEND (`qml/views/panels/V7CreateBendLeftView.qml`) shows a **2D WIZARD** button
   (`show2DWizardButton: true`, set by `qml/CreateBendV7View.qml`). It emits
   `open2DWizardRequested()`, which sets `AppState.bend2DWizardOpen = true`.
-- `main.qml` hosts `views/panels/V11Delem2DWizard.qml` in a Loader (`bend2DWizardLoader`)
-  that covers the left and right columns (1326 x 668). The loader is only active while open.
+- `main.qml` hosts `views/panels/V11Delem2DWizard.qml` in `bend2DWizardFrame`: a rounded (radius 7, MultiEffect mask)
+  overlay anchored to the left column that animates its width 864 ? left+right (260 ms OutCubic) on open and back
+  on close, with an opacity fade. The wizard keeps its full size while the frame reveals it.
+- On PC the desktop shortcut launches with `--offline-validation` (offline simulation, no MACHINE CONNECTION FAILED).
 - Wizard inputs: `dataStore` = `AppState.programToolingLibrary` (punches/dies/materials),
   `tagStyleMode` = `AppState.bendTagStyle`.
 - **Close** (`closeRequested`) closes the overlay.

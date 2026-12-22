@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Effects
 
 ApplicationWindow {
     id: window
@@ -1130,14 +1131,40 @@ ApplicationWindow {
                 }
 
                 // 2D profile wizard: expands over the left + right columns.
+                Rectangle {
+                    id: bend2DWizardFrame
+                    readonly property real collapsedWidth: columnLeftHost.width
+                    readonly property real expandedWidth: columnRightHost.x + columnRightHost.width - columnLeftHost.x
+                    x: columnLeftHost.parent.x + columnLeftHost.x
+                    y: columnLeftHost.parent.y + columnLeftHost.y
+                    height: columnLeftHost.height
+                    width: appState.bend2DWizardOpen ? expandedWidth : collapsedWidth
+                    opacity: appState.bend2DWizardOpen ? 1 : 0
+                    visible: opacity > 0.01
+                    radius: 7
+                    color: "#E5E7EB"
+                    border.color: "#8B8E91"
+                    border.width: 1
+                    clip: true
+                    z: 50
+                    layer.enabled: visible
+                    layer.smooth: true
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: bend2DWizardMask
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1.0
+                    }
+                    Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { NumberAnimation { duration: 180 } }
+                    MouseArea { anchors.fill: parent }  // block clicks to panels underneath
+
                 Loader {
                     id: bend2DWizardLoader
-                    x: columnLeftHost.x
-                    y: columnLeftHost.y
-                    width: columnRightHost.x + columnRightHost.width - columnLeftHost.x
-                    height: columnLeftHost.height
-                    z: 50
-                    active: appState.bend2DWizardOpen
+                    // Fixed full size so the wizard is revealed (not re-laid-out) while the frame animates.
+                    width: bend2DWizardFrame.expandedWidth
+                    height: parent.height
+                    active: bend2DWizardFrame.visible
                     source: "views/panels/V11Delem2DWizard.qml"
                     onLoaded: {
                         item.dataStore = Qt.binding(function() { return appState.programToolingLibrary })
@@ -1154,6 +1181,22 @@ ApplicationWindow {
                             }
                         }
                     }
+                }
+                Rectangle {  // rounded border drawn above the content
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: "transparent"
+                    border.color: parent.border.color
+                    border.width: 1
+                }
+                }
+                Rectangle {
+                    id: bend2DWizardMask
+                    width: bend2DWizardFrame.width
+                    height: bend2DWizardFrame.height
+                    radius: bend2DWizardFrame.radius
+                    visible: false
+                    layer.enabled: true
                 }
             }
         }
