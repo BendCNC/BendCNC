@@ -44,3 +44,11 @@ Production port of the designer `v11-gemini-precision` wizard.
 ## Undo/redo
 The wizard keeps up to 40 profile snapshots (flanges, bends, heading, selection) for undo/redo.
 
+
+## Radius, bump and flange checks (2026-12-22)
+- Inside radius = V opening x material rule x tensile/60 ksi, never below the punch tip radius. The radius card and the summary show IR and OR.
+- Each bend can carry its own bump radius (BUMP R).
+- Warnings cover the minimum flange and the minimum angle of the selected die.
+- Add-flange arrows follow the real heading of the profile, and remove works on the active end.
+- Dragging an endpoint takes one undo snapshot. The program name uses a large touch QWERTY keyboard.
+- The production file keeps the sharp `textLabels` overlays, so do not replace it with the designer copy.

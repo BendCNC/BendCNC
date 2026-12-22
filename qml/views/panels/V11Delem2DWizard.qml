@@ -21,20 +21,24 @@ Rectangle {
     property string partName: "Channel-Hat-12in"
     property int materialIndex: 0
     readonly property var fallbackMaterials: [
-        { name: "A36 Mild Steel", kFactor: 0.38, tensile: 60 },
-        { name: "SS304 Stainless", kFactor: 0.42, tensile: 85 },
-        { name: "5052-H32 Aluminum", kFactor: 0.35, tensile: 33 }
+        { name: "A36 Mild Steel", kFactor: 0.38, tensile: 60, insideRadiusRule: 0.14, springback: 1.0 },
+        { name: "SS304 Stainless", kFactor: 0.42, tensile: 70, insideRadiusRule: 0.20, springback: 3.0 },
+        { name: "5052-H32 Aluminum", kFactor: 0.35, tensile: 33, insideRadiusRule: 0.15, springback: 1.0 }
     ]
     readonly property var materials: {
         if (dataStore && dataStore.materials && dataStore.materials.length > 0) {
             var out = []
             for (var i = 0; i < dataStore.materials.length; ++i) {
                 var m = dataStore.materials[i]
+                var tensPsi = Number(m.materialTensileStrengthPsi || m.tensileStrengthPsi || 60000)
+                var rule = Number(m.insideRadiusRuleOfThumb || 0.16)
                 out.push({
                     id: m.id || "",
                     name: m.name || "Material",
                     kFactor: Number(m.kFactor || 0.38),
-                    tensile: Number(m.tensileStrengthPsi || 60000) / 1000.0
+                    tensile: tensPsi / 1000.0,
+                    insideRadiusRule: (isFinite(rule) && rule > 0.05 && rule < 0.5) ? rule : 0.16,
+                    springback: Number(m.materialSpringback || 1.0)
                 })
             }
             return out
@@ -48,11 +52,11 @@ Rectangle {
     // Real BendCNC Tooling Catalog (from dataStore, with real DXF asset catalog fallback)
     property int punchIndex: 0
     readonly property var fallbackPunches: [
-        { id: "3924", name: "Extreme Gooseneck 85\u00B0 Punch [3924]", height: 4.531, isGooseneck: true, dxfRel: "assets/Punches/Extreme Gooseneck 85\u00B0 Punch [3924].dxf" },
-        { id: "8392", name: "Gooseneck 88\u00B0 Punch [8392]", height: 4.530, isGooseneck: true, dxfRel: "assets/Punches/Goodeneck 88\u00B0 Punch [8392].dxf" },
-        { id: "3169", name: "Acute 30\u00B0 Punch [3169]", height: 4.134, isGooseneck: false, dxfRel: "assets/Punches/Acute 30\u00B0 Punch [3169].dxf" },
-        { id: "9302", name: "Standard 30\u00B0 Punch [9302]", height: 4.000, isGooseneck: false, dxfRel: "assets/Punches/Standart 30\u00B0 Punch [9302].dxf" },
-        { id: "2287", name: "Heavy Duty 35\u00B0 Punch [2287]", height: 4.500, isGooseneck: false, dxfRel: "assets/Punches/Heavy Duty 35\u00B0 Punch [2287].dxf" }
+        { id: "3924", name: "Extreme Gooseneck 85\u00B0 Punch [3924]", height: 4.531, tipRadius: 0.031, isGooseneck: true, dxfRel: "assets/Punches/Extreme Gooseneck 85\u00B0 Punch [3924].dxf" },
+        { id: "8392", name: "Gooseneck 88\u00B0 Punch [8392]", height: 4.530, tipRadius: 0.031, isGooseneck: true, dxfRel: "assets/Punches/Goodeneck 88\u00B0 Punch [8392].dxf" },
+        { id: "3169", name: "Acute 30\u00B0 Punch [3169]", height: 4.134, tipRadius: 0.031, isGooseneck: false, dxfRel: "assets/Punches/Acute 30\u00B0 Punch [3169].dxf" },
+        { id: "9302", name: "Standard 30\u00B0 Punch [9302]", height: 4.000, tipRadius: 0.031, isGooseneck: false, dxfRel: "assets/Punches/Standart 30\u00B0 Punch [9302].dxf" },
+        { id: "2287", name: "Heavy Duty 35\u00B0 Punch [2287]", height: 4.500, tipRadius: 0.063, isGooseneck: false, dxfRel: "assets/Punches/Heavy Duty 35\u00B0 Punch [2287].dxf" }
     ]
     readonly property var punches: {
         if (dataStore && dataStore.punches && dataStore.punches.length > 0) {
@@ -61,10 +65,13 @@ Rectangle {
                 var p = dataStore.punches[i]
                 var nm = String(p.name || "Punch")
                 var lo = nm.toLowerCase()
+                var explicitRad = Number(p.tipRadiusInch || p.punchTipRadiusInch || p.radiusInch || 0)
+                var defRad = (lo.indexOf("heavy") >= 0 || lo.indexOf("2287") >= 0 || lo.indexOf("35") >= 0) ? 0.063 : 0.031
                 out.push({
                     id: String(p.id || ""),
                     name: nm,
                     height: Number(p.heightInch || p.height || 4.0),
+                    tipRadius: (isFinite(explicitRad) && explicitRad > 0) ? explicitRad : defRad,
                     isGooseneck: lo.indexOf("gooseneck") >= 0 || lo.indexOf("goose") >= 0 || String(p.punchProfileType || "").toLowerCase().indexOf("goose") >= 0,
                     dxfRel: resolveToolDxfRel("punch", p.id, nm)
                 })
@@ -76,11 +83,11 @@ Rectangle {
 
     property int dieIndex: 0
     readonly property var fallbackDies: [
-        { id: "9858", name: "Acute 16.5mm 30\u00B0 Die [9858]", vOpen: 0.650, dxfRel: "assets/Dies/Acute 16.5mm 30\u00B0 Die [9858].dxf" },
-        { id: "9355", name: "Acute 26mm 30\u00B0 Die [9355]", vOpen: 1.024, dxfRel: "assets/Dies/Acute 26mm 30\u00B0 Die [9355].dxf" },
-        { id: "5623", name: "Acute 8mm 30\u00B0 Die [5623]", vOpen: 0.315, dxfRel: "assets/Dies/Acute 8mm 30\u00B0 Die [5623].dxf" },
-        { id: "2285", name: "Acute 26mm 35\u00B0 Die [2285]", vOpen: 1.024, dxfRel: "assets/Dies/Acute 26mm 35\u00B0 Die [2285].dxf" },
-        { id: "4387", name: "Standard 4-Way Die [4387]", vOpen: 0.630, dxfRel: "assets/Dies/Standart 4-Way Die [4387].dxf" }
+        { id: "9858", name: "Acute 16.5mm 30\u00B0 Die [9858]", vOpen: 0.650, minAngle: 30, dxfRel: "assets/Dies/Acute 16.5mm 30\u00B0 Die [9858].dxf" },
+        { id: "9355", name: "Acute 26mm 30\u00B0 Die [9355]", vOpen: 1.024, minAngle: 30, dxfRel: "assets/Dies/Acute 26mm 30\u00B0 Die [9355].dxf" },
+        { id: "5623", name: "Acute 8mm 30\u00B0 Die [5623]", vOpen: 0.315, minAngle: 30, dxfRel: "assets/Dies/Acute 8mm 30\u00B0 Die [5623].dxf" },
+        { id: "2285", name: "Acute 26mm 35\u00B0 Die [2285]", vOpen: 1.024, minAngle: 35, dxfRel: "assets/Dies/Acute 26mm 35\u00B0 Die [2285].dxf" },
+        { id: "4387", name: "Standard 4-Way Die [4387]", vOpen: 0.630, minAngle: 85, dxfRel: "assets/Dies/Standart 4-Way Die [4387].dxf" }
     ]
     readonly property var dies: {
         if (dataStore && dataStore.dies && dataStore.dies.length > 0) {
@@ -92,6 +99,7 @@ Rectangle {
                     id: String(d.id || ""),
                     name: nm,
                     vOpen: Number(d.vdieOpeningInch || d.vOpeningInch || d.vOpening || 0.630),
+                    minAngle: Number(d.dieAngleDegree || 30.0),
                     height: Number(d.heightInch || d.height || 1.870),
                     dxfRel: resolveToolDxfRel("die", d.id, nm)
                 })
@@ -405,8 +413,11 @@ Rectangle {
         restoreProfileSnapshot(next)
     }
 
-    // Touch Numeric Keypad & Material Picker Overlay State (for press brake touchscreen input)
+    // Touch Numeric Keypad, Touch Text Keyboard & Material Picker Overlay State
     property bool keypadOpen: false
+    property bool textKeyboardOpen: false
+    property string textKeyboardText: ""
+    property bool textKeyboardShift: true
     property bool materialPickerOpen: false
     property string keypadTarget: "" // "thickness" | "width" | "flange" | "angle"
     property string keypadTitle: ""
@@ -718,8 +729,8 @@ Rectangle {
         var acc = 0.0
         for (var i = 0; i < flanges.length; ++i) {
             var segLen = Math.max(0.25, flangeOutsideLen(i))
-            if (i > 0) segLen -= bendDeduction(Number(bends[i - 1].angle || 90)) * 0.5
-            if (i < bends.length) segLen -= bendDeduction(Number(bends[i].angle || 90)) * 0.5
+            if (i > 0) segLen -= bendDeduction(Number(bends[i - 1].angle || 90), bends[i - 1]) * 0.5
+            if (i < bends.length) segLen -= bendDeduction(Number(bends[i].angle || 90), bends[i]) * 0.5
             acc += Math.max(0.2, segLen)
             yCuts.push(Math.round(acc * 10000) / 10000)
         }
@@ -768,7 +779,8 @@ Rectangle {
             var dirStr = b.dir === "down" ? "DOWN" : "UP"
             var hStart = { x_in: 0, y_in: ySplit }
             var hEnd = { x_in: W, y_in: ySplit }
-            var bandRadiusIn = Math.max(0.025, Math.min(insideRadius, Number(thickness || 0.0984) * 0.65))
+            var bIr = bendInsideRadius(b)
+            var bandRadiusIn = Math.max(0.025, Math.min(bIr, Number(thickness || 0.0984) * 1.25))
             bendEdges.push({
                 bendId: bId,
                 sourceBendId: bId,
@@ -872,15 +884,60 @@ Rectangle {
 
     // =========================================================================
     // Bend Allowance / Deduction & Kinematics Math
+    // Uses real Die V-opening * Material insideRadiusRuleOfThumb vs Punch Tip Radius,
+    // plus per-bend BUMP R radius when configured.
     // =========================================================================
-    readonly property real insideRadius: Number((dies[dieIndex].vOpen * 0.16).toFixed(4))
-    readonly property real kFactor: materials[materialIndex].kFactor
+    readonly property real punchTipRadius: {
+        var p = punches[Math.min(punchIndex, punches.length - 1)]
+        return p && isFinite(Number(p.tipRadius)) ? Number(p.tipRadius) : 0.031
+    }
+    readonly property real airBendRadiusRule: {
+        var m = materials[Math.min(materialIndex, materials.length - 1)]
+        return m && isFinite(Number(m.insideRadiusRule)) ? Number(m.insideRadiusRule) : 0.16
+    }
+    readonly property real insideRadius: {
+        var d = dies[Math.min(dieIndex, dies.length - 1)]
+        var m = materials[Math.min(materialIndex, materials.length - 1)]
+        var v = d ? Number(d.vOpen || 0.630) : 0.630
+        var tensileKsi = m && isFinite(Number(m.tensile)) ? Number(m.tensile) : 60.0
+        // Matches BendCNC Planner (AppState.qml:6165): V * insideRadiusRuleOfThumb * (tensilePsi / 60000)
+        var naturalIr = v * airBendRadiusRule * (tensileKsi / 60.0)
+        return Number(Math.max(punchTipRadius, naturalIr).toFixed(4))
+    }
+    readonly property real outsideRadius: Number((insideRadius + thickness).toFixed(4))
+    readonly property real dieMinFlange90: {
+        var d = dies[Math.min(dieIndex, dies.length - 1)]
+        var v = d ? Number(d.vOpen || 0.630) : 0.630
+        return Number((v / Math.SQRT2).toFixed(3))
+    }
+    readonly property real dieMinAngleDeg: {
+        var d = dies[Math.min(dieIndex, dies.length - 1)]
+        return d && isFinite(Number(d.minAngle)) ? Number(d.minAngle) : 30.0
+    }
+    function minFlangeForDie(includedAngleDeg) {
+        var d = dies[Math.min(dieIndex, dies.length - 1)]
+        var v = d ? Number(d.vOpen || 0.630) : 0.630
+        var ang = Math.max(30, Math.min(165, Number(includedAngleDeg || 90)))
+        return v / (2.0 * Math.sin((ang * Math.PI / 180.0) / 2.0))
+    }
+    readonly property real kFactor: materials[Math.min(materialIndex, materials.length - 1)].kFactor
 
-    function bendDeduction(includedAngle) {
+    function bendInsideRadius(bendObj) {
+        if (bendObj && bendObj.bendType === "bump" && isFinite(Number(bendObj.bumpRadius)) && Number(bendObj.bumpRadius) > 0)
+            return Number(bendObj.bumpRadius)
+        return insideRadius
+    }
+
+    function bendOutsideRadius(bendObj) {
+        return bendInsideRadius(bendObj) + thickness
+    }
+
+    function bendDeduction(includedAngle, bendObj) {
+        const ir = bendInsideRadius(bendObj)
         const theta = Math.max(5, Math.min(165, 180 - includedAngle))
         const rad = theta * Math.PI / 180
-        const ba = rad * (insideRadius + kFactor * thickness)
-        const ossb = Math.tan(rad / 2) * (insideRadius + thickness)
+        const ba = rad * (ir + kFactor * thickness)
+        const ossb = Math.tan(rad / 2) * (ir + thickness)
         return 2 * ossb - ba
     }
 
@@ -889,7 +946,7 @@ Rectangle {
         for (var i = 0; i < flanges.length; ++i)
             total += flangeOutsideLen(i)
         for (var b = 0; b < bends.length; ++b)
-            total -= bendDeduction(Number(bends[b].angle || 90))
+            total -= bendDeduction(Number(bends[b].angle || 90), bends[b])
         return Math.max(0.2, total)
     }
 
@@ -916,8 +973,8 @@ Rectangle {
     // Exact V5 flat panel length for flange i (matches compiledPreviewJson yCuts[] 1:1!)
     function panelFlatLen(i) {
         var segLen = Math.max(0.25, flangeOutsideLen(i))
-        if (i > 0) segLen -= bendDeduction(Number(bends[i - 1].angle || 90)) * 0.5
-        if (i < bends.length) segLen -= bendDeduction(Number(bends[i].angle || 90)) * 0.5
+        if (i > 0) segLen -= bendDeduction(Number(bends[i - 1].angle || 90), bends[i - 1]) * 0.5
+        if (i < bends.length) segLen -= bendDeduction(Number(bends[i].angle || 90), bends[i]) * 0.5
         return Math.max(0.2, segLen)
     }
 
@@ -1074,11 +1131,16 @@ Rectangle {
         var dieH = 2.0
         var punchPoly = getPunchDxfPolygon(pObj, st.flipped === true)
 
-        // Check minimum flange vs V-opening
+        // Check Die minimum flange length (V / (2 * sin(angle/2)), = 0.7071 * V at 90 deg)
+        // and Die minimum angle (dieAngleDegree: 30, 35, or 85 deg)
+        var targetAng = Number(bends[bi].angle || 90)
+        var dieMinAng = Number(dObj.minAngle || 30)
+        var angleTooSharp = targetAng < (dieMinAng - 0.5)
         var leftLen = flangeOutsideLen(bi)
         var rightLen = flangeOutsideLen(bi + 1)
         var minLeg = Math.min(leftLen, rightLen)
-        var vDieShort = minLeg < (vOpen * 0.68)
+        var reqMinFlange = minFlangeForDie(targetAng)
+        var vDieShort = minLeg < (reqMinFlange - 0.005)
 
         var punchHit = false
         var dieHit = false
@@ -1117,9 +1179,11 @@ Rectangle {
             reason = isGoose ? qsTr("Return hits gooseneck — try FLIP") : qsTr("Return hits punch — use Gooseneck")
         else if (dieHit)
             reason = qsTr("Downward flange hits die or table")
+        else if (angleTooSharp)
+            reason = qsTr("Bend %1\u00B0 < Die min %2\u00B0 — use Acute Die").arg(targetAng.toFixed(0)).arg(dieMinAng.toFixed(0))
         else if (vDieShort)
-            reason = qsTr("Flange too short for V-die (%1\")").arg(vOpen.toFixed(2))
-        return { any: punchHit || dieHit || vDieShort, punch: punchHit, die: dieHit, vDieShort: vDieShort, reason: reason }
+            reason = qsTr("Flange %1\" < Die min %2\" — use narrower V-Die").arg(minLeg.toFixed(2)).arg(reqMinFlange.toFixed(2))
+        return { any: punchHit || dieHit || angleTooSharp || vDieShort, punch: punchHit, die: dieHit, angleTooSharp: angleTooSharp, vDieShort: vDieShort, reason: reason }
     }
 
     function backgaugeMetricsForStep(stepIdx, seqOverride) {
@@ -1309,15 +1373,65 @@ Rectangle {
         autoComputeSequence()
     }
 
+    function headingToArrow(rad) {
+        var deg = rad * 180 / Math.PI
+        while (deg < 0) deg += 360
+        deg = deg % 360
+        var arrows = ["\u2192", "\u2198", "\u2193", "\u2199", "\u2190", "\u2196", "\u2191", "\u2197"]
+        return arrows[Math.round(deg / 45) % 8]
+    }
+
+    readonly property var addFlangeButtons: {
+        var endH = baseHeadingRad
+        for (var i = 0; i < bends.length; ++i) {
+            var t = (180 - Number(bends[i].angle || 90)) * Math.PI / 180
+            endH += (bends[i].dir === "up" ? -t : t)
+        }
+        var defs = [
+            { ang: 45,  dir: "up" },
+            { ang: 90,  dir: "up" },
+            { ang: 135, dir: "up" },
+            { ang: 45,  dir: "down" },
+            { ang: 90,  dir: "down" },
+            { ang: 135, dir: "down" }
+        ]
+        var out = []
+        for (var k = 0; k < defs.length; ++k) {
+            var d = defs[k]
+            var turn = (180 - d.ang) * Math.PI / 180
+            var resH = (activeDrawEnd === "start")
+                ? (baseHeadingRad + Math.PI + (d.dir === "up" ? turn : -turn))
+                : (endH + (d.dir === "up" ? -turn : turn))
+            out.push({
+                lbl: headingToArrow(resH) + " " + d.ang + "\u00B0",
+                ang: d.ang,
+                dir: d.dir
+            })
+        }
+        return out
+    }
+
     function removeLastSegment() {
         if (flanges.length <= 1) return
         pushUndoSnapshot()
-        var nf = flanges.slice(0, flanges.length - 1)
-        var nb = bends.length > 0 ? bends.slice(0, bends.length - 1) : []
-        flanges = nf
-        bends = nb
-        selectedFlange = Math.min(selectedFlange, flanges.length - 1)
-        selectedBend = Math.max(0, Math.min(selectedBend, bends.length - 1))
+        if (activeDrawEnd === "start") {
+            if (bends.length > 0) {
+                var turn = (180 - Number(bends[0].angle || 90)) * Math.PI / 180
+                var nextH = baseHeadingRad + (bends[0].dir === "up" ? -turn : turn)
+                while (nextH > Math.PI) nextH -= Math.PI * 2
+                while (nextH < -Math.PI) nextH += Math.PI * 2
+                baseHeadingRad = nextH
+            }
+            flanges = flanges.slice(1)
+            bends = bends.length > 0 ? bends.slice(1) : []
+            selectedFlange = 0
+            selectedBend = 0
+        } else {
+            flanges = flanges.slice(0, flanges.length - 1)
+            bends = bends.length > 0 ? bends.slice(0, bends.length - 1) : []
+            selectedFlange = Math.min(selectedFlange, flanges.length - 1)
+            selectedBend = Math.max(0, Math.min(selectedBend, bends.length - 1))
+        }
         autoComputeSequence()
     }
 
@@ -1843,7 +1957,7 @@ Rectangle {
 
                     Text {
                         renderType: Text.NativeRendering
-                        text: qsTr("ADD FLANGE (+ SEGMENT)")
+                        text: qsTr("ADD FLANGE (AT %1)").arg(wizard.activeDrawEnd === "start" ? "F1" : ("F" + wizard.flanges.length))
                         color: "#475569"
                         font.family: "Segoe UI"
                         font.bold: true
@@ -1858,21 +1972,7 @@ Rectangle {
                         columnSpacing: 5
 
                         Repeater {
-                            model: wizard.activeDrawEnd === "start" ? [
-                                { lbl: "\u2196 135\u00B0", ang: 135, dir: "up" },
-                                { lbl: "\u2191 90\u00B0", ang: 90, dir: "up" },
-                                { lbl: "\u2197 45\u00B0", ang: 45, dir: "up" },
-                                { lbl: "\u2199 135\u00B0", ang: 135, dir: "down" },
-                                { lbl: "\u2193 90\u00B0", ang: 90, dir: "down" },
-                                { lbl: "\u2198 45\u00B0", ang: 45, dir: "down" }
-                            ] : [
-                                { lbl: "\u2196 45\u00B0", ang: 45, dir: "up" },
-                                { lbl: "\u2191 90\u00B0", ang: 90, dir: "up" },
-                                { lbl: "\u2197 135\u00B0", ang: 135, dir: "up" },
-                                { lbl: "\u2199 45\u00B0", ang: 45, dir: "down" },
-                                { lbl: "\u2193 90\u00B0", ang: 90, dir: "down" },
-                                { lbl: "\u2198 135\u00B0", ang: 135, dir: "down" }
-                            ]
+                            model: wizard.addFlangeButtons
                             delegate: Rectangle {
                                 id: dirBtn
                                 required property var modelData
@@ -1910,7 +2010,9 @@ Rectangle {
                         Text {
                             anchors.centerIn: parent
                             renderType: Text.NativeRendering
-                            text: qsTr("REMOVE LAST FLANGE")
+                            text: wizard.activeDrawEnd === "start"
+                                ? qsTr("REMOVE START FLANGE (F1)")
+                                : qsTr("REMOVE LAST FLANGE (F%1)").arg(wizard.flanges.length)
                             color: wizard.flanges.length > 1 ? "#B91C1C" : "#94A3B8"
                             font.family: "Segoe UI"
                             font.bold: true
@@ -2184,6 +2286,39 @@ Rectangle {
                     }
 
                     Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: "#E2E8F0" }
+
+                    // Live Tooling-Derived Internal / External Bend Radius Card
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 46
+                        radius: 6
+                        color: "#F8FAFC"
+                        border.color: "#CBD5E1"
+                        border.width: 1
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            spacing: 6
+                            ColumnLayout {
+                                spacing: 1
+                                Text { renderType: Text.NativeRendering; text: qsTr("INTERNAL R"); color: "#64748B"; font.bold: true; font.pixelSize: 8 }
+                                Text { renderType: Text.NativeRendering; text: wizard.insideRadius.toFixed(3) + "\""; color: "#0369A1"; font.family: "Consolas"; font.bold: true; font.pixelSize: 12 }
+                            }
+                            Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 24; color: "#CBD5E1" }
+                            ColumnLayout {
+                                spacing: 1
+                                Text { renderType: Text.NativeRendering; text: qsTr("EXTERNAL R"); color: "#64748B"; font.bold: true; font.pixelSize: 8 }
+                                Text { renderType: Text.NativeRendering; text: wizard.outsideRadius.toFixed(3) + "\""; color: "#0F172A"; font.family: "Consolas"; font.bold: true; font.pixelSize: 12 }
+                            }
+                            Item { Layout.fillWidth: true }
+                            ColumnLayout {
+                                spacing: 1
+                                Text { Layout.alignment: Qt.AlignRight; renderType: Text.NativeRendering; text: "MIN " + wizard.dieMinFlange90.toFixed(2) + "\""; color: "#64748B"; font.family: "Consolas"; font.bold: true; font.pixelSize: 9 }
+                                Text { Layout.alignment: Qt.AlignRight; renderType: Text.NativeRendering; text: "\u2265" + wizard.dieMinAngleDeg.toFixed(0) + "\u00B0 \u00B7 K" + wizard.kFactor.toFixed(2); color: "#64748B"; font.family: "Consolas"; font.bold: true; font.pixelSize: 9 }
+                            }
+                        }
+                    }
 
                     // 2D Collision Summary Card
                     Rectangle {
@@ -2680,9 +2815,12 @@ Rectangle {
                             onPressed: function(mouse) {
                                 var hit = profileCanvas.hitTest(mouse.x, mouse.y)
                                 if (hit.kind === "endpoint") {
+                                    wizard.pushUndoSnapshot()
                                     wizard.activeDrawEnd = hit.end
                                     profileCanvas.draggingEndpoint = true
                                     wizard.selectedFlange = (hit.end === "start") ? 0 : (wizard.flanges.length - 1)
+                                    if (wizard.bends.length > 0)
+                                        wizard.selectedBend = (hit.end === "start") ? 0 : (wizard.bends.length - 1)
                                     wizard.step1SelectionKind = "flange"
                                 } else if (hit.kind === "bend") {
                                     wizard.selectedBend = hit.index
@@ -2690,6 +2828,8 @@ Rectangle {
                                 } else if (hit.kind === "flange") {
                                     wizard.selectedFlange = hit.index
                                     wizard.step1SelectionKind = "flange"
+                                    if (wizard.bends.length > 0)
+                                        wizard.selectedBend = Math.min(hit.index, wizard.bends.length - 1)
                                     // Moving selection to F1 moves the red active dot to the start tip;
                                     // moving selection to Fn moves it to the end tip!
                                     if (hit.index === 0)
@@ -3993,8 +4133,8 @@ Rectangle {
                                                 wizard.activeDrawEnd = "start"
                                             else if (segRow.index === wizard.flanges.length - 1)
                                                 wizard.activeDrawEnd = "end"
-                                            if (segRow.index < wizard.bends.length)
-                                                wizard.selectedBend = segRow.index
+                                            if (wizard.bends.length > 0)
+                                                wizard.selectedBend = Math.min(segRow.index, wizard.bends.length - 1)
                                         }
                                     }
                                 }
@@ -4002,7 +4142,7 @@ Rectangle {
                         }
                     }
 
-                    // Live Tonnage & Blank Card
+                    // Live Tonnage, Radius & Blank Card
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 54
@@ -4010,18 +4150,25 @@ Rectangle {
                         color: "#1E232A"
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
+                            spacing: 6
                             ColumnLayout {
                                 spacing: 1
-                                Text { renderType: Text.NativeRendering; text: qsTr("FLAT BLANK"); color: "#94A3B8"; font.bold: true; font.pixelSize: 9 }
-                                Text { renderType: Text.NativeRendering; text: wizard.flatBlankLength.toFixed(3) + " in"; color: "#38BDF8"; font.family: "Consolas"; font.bold: true; font.pixelSize: 15 }
+                                Text { renderType: Text.NativeRendering; text: qsTr("FLAT BLANK"); color: "#94A3B8"; font.bold: true; font.pixelSize: 8 }
+                                Text { renderType: Text.NativeRendering; text: wizard.flatBlankLength.toFixed(3) + "\""; color: "#38BDF8"; font.family: "Consolas"; font.bold: true; font.pixelSize: 13 }
                             }
                             Item { Layout.fillWidth: true }
                             ColumnLayout {
                                 spacing: 1
-                                Text { Layout.alignment: Qt.AlignRight; renderType: Text.NativeRendering; text: qsTr("EST. TONNAGE"); color: "#94A3B8"; font.bold: true; font.pixelSize: 9 }
-                                Text { Layout.alignment: Qt.AlignRight; renderType: Text.NativeRendering; text: wizard.estTonnage.toFixed(1) + " T / 12.5 T"; color: wizard.estTonnage > 12.5 ? "#F87171" : "#4ADE80"; font.family: "Consolas"; font.bold: true; font.pixelSize: 14 }
+                                Text { Layout.alignment: Qt.AlignHCenter; renderType: Text.NativeRendering; text: qsTr("IR / OR"); color: "#94A3B8"; font.bold: true; font.pixelSize: 8 }
+                                Text { Layout.alignment: Qt.AlignHCenter; renderType: Text.NativeRendering; text: wizard.insideRadius.toFixed(2) + "\" / " + wizard.outsideRadius.toFixed(2) + "\""; color: "#E2E8F0"; font.family: "Consolas"; font.bold: true; font.pixelSize: 11 }
+                            }
+                            Item { Layout.fillWidth: true }
+                            ColumnLayout {
+                                spacing: 1
+                                Text { Layout.alignment: Qt.AlignRight; renderType: Text.NativeRendering; text: qsTr("TONNAGE"); color: "#94A3B8"; font.bold: true; font.pixelSize: 8 }
+                                Text { Layout.alignment: Qt.AlignRight; renderType: Text.NativeRendering; text: wizard.estTonnage.toFixed(1) + " T"; color: wizard.estTonnage > 12.5 ? "#F87171" : "#4ADE80"; font.family: "Consolas"; font.bold: true; font.pixelSize: 13 }
                             }
                         }
                     }
@@ -4330,6 +4477,7 @@ Rectangle {
                             text: wizard.materials[wizard.materialIndex].name
                                 + " (" + wizard.thickness.toFixed(4) + "\")  \u00B7  "
                                 + wizard.punches[wizard.punchIndex].name + " / " + wizard.dies[wizard.dieIndex].name
+                                + "  \u00B7  IR " + wizard.insideRadius.toFixed(3) + "\" / OR " + wizard.outsideRadius.toFixed(3) + "\""
                             color: "#475569"
                             font.family: "Segoe UI"
                             font.pixelSize: 12
@@ -4415,8 +4563,9 @@ Rectangle {
                                                 wizard.partName = cleaned
                                         })
                                     } else {
-                                        partNameInput.forceActiveFocus()
-                                        partNameInput.selectAll()
+                                        wizard.textKeyboardText = wizard.partName
+                                        wizard.textKeyboardShift = false
+                                        wizard.textKeyboardOpen = true
                                     }
                                 }
                             }
@@ -4878,6 +5027,341 @@ Rectangle {
                         color: "#2D83B2"
                         Text { anchors.centerIn: parent; renderType: Text.NativeRendering; text: "APPLY"; color: "#FFFFFF"; font.bold: true; font.pixelSize: 13 }
                         MouseArea { anchors.fill: parent; onClicked: wizard.applyKeypadValue(parseFloat(wizard.keypadText)) }
+                    }
+                }
+            }
+        }
+    }
+
+    // Touch Text Keyboard Overlay (large press-brake QWERTY matching OnScreenKeyboard scale + dynamic auto-fit display)
+    Rectangle {
+        visible: wizard.textKeyboardOpen
+        anchors.fill: parent
+        z: 51
+        color: "#A60F172A"
+        MouseArea {
+            anchors.fill: parent
+            onClicked: wizard.textKeyboardOpen = false
+        }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - 40, 1020)
+            height: Math.min(parent.height - 24, 590)
+            radius: 10
+            color: "#FFFFFF"
+            border.color: "#CBD5E1"
+            border.width: 1
+            MouseArea { anchors.fill: parent }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 8
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        renderType: Text.NativeRendering
+                        text: qsTr("PROGRAM NAME")
+                        color: "#0F172A"
+                        font.family: "Segoe UI"
+                        font.bold: true
+                        font.pixelSize: 15
+                    }
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        renderType: Text.NativeRendering
+                        text: wizard.textKeyboardText.length + " / 48"
+                        color: "#64748B"
+                        font.family: "Consolas"
+                        font.bold: true
+                        font.pixelSize: 13
+                    }
+                }
+
+                // Dynamic Auto-Fit Live Text Display (shrinks font smoothly so full text stays visible without losing context)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 74
+                        radius: 8
+                        color: "#0F172A"
+                        border.color: "#2D83B2"
+                        border.width: 2
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 16
+                            renderType: Text.NativeRendering
+                            text: (wizard.textKeyboardText.length > 0 ? wizard.textKeyboardText : "") + "|"
+                            color: "#F8FAFC"
+                            font.family: "Consolas"
+                            font.bold: true
+                            font.pixelSize: 32
+                            minimumPixelSize: 15
+                            fontSizeMode: Text.Fit
+                            wrapMode: Text.WrapAnywhere
+                            maximumLineCount: 2
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: 104
+                        Layout.preferredHeight: 74
+                        radius: 8
+                        color: clrMouse.pressed ? "#CBD5E1" : "#F1F5F9"
+                        border.color: "#CBD5E1"
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            renderType: Text.NativeRendering
+                            text: "CLEAR"
+                            color: "#475569"
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 15
+                        }
+                        MouseArea { id: clrMouse; anchors.fill: parent; onClicked: wizard.textKeyboardText = "" }
+                    }
+                }
+
+                // Row 1: Numbers + hyphen/underscore
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Repeater {
+                        model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "_"]
+                        delegate: Rectangle {
+                            id: numKey
+                            required property string modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 72
+                            radius: 7
+                            color: nkMouse.pressed ? "#CBD5E1" : "#F1F5F9"
+                            border.color: "#CBD5E1"
+                            border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                renderType: Text.NativeRendering
+                                text: numKey.modelData
+                                color: "#0F172A"
+                                font.family: "Consolas"
+                                font.bold: true
+                                font.pixelSize: 22
+                            }
+                            MouseArea {
+                                id: nkMouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (wizard.textKeyboardText.length < 48)
+                                        wizard.textKeyboardText += numKey.modelData
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Row 2: QWERTYUIOP
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Repeater {
+                        model: ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"]
+                        delegate: Rectangle {
+                            id: r2Key
+                            required property string modelData
+                            readonly property string ch: wizard.textKeyboardShift ? modelData.toUpperCase() : modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 72
+                            radius: 7
+                            color: r2Mouse.pressed ? "#CBD5E1" : "#F8FAFC"
+                            border.color: "#CBD5E1"
+                            border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                renderType: Text.NativeRendering
+                                text: r2Key.ch
+                                color: "#0F172A"
+                                font.family: "Consolas"
+                                font.bold: true
+                                font.pixelSize: 22
+                            }
+                            MouseArea {
+                                id: r2Mouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (wizard.textKeyboardText.length < 48)
+                                        wizard.textKeyboardText += r2Key.ch
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Row 3: ASDFGHJKL + BACKSPACE
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Repeater {
+                        model: ["a", "s", "d", "f", "g", "h", "j", "k", "l"]
+                        delegate: Rectangle {
+                            id: r3Key
+                            required property string modelData
+                            readonly property string ch: wizard.textKeyboardShift ? modelData.toUpperCase() : modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 72
+                            radius: 7
+                            color: r3Mouse.pressed ? "#CBD5E1" : "#F8FAFC"
+                            border.color: "#CBD5E1"
+                            border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                renderType: Text.NativeRendering
+                                text: r3Key.ch
+                                color: "#0F172A"
+                                font.family: "Consolas"
+                                font.bold: true
+                                font.pixelSize: 22
+                            }
+                            MouseArea {
+                                id: r3Mouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (wizard.textKeyboardText.length < 48)
+                                        wizard.textKeyboardText += r3Key.ch
+                                }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: 112
+                        Layout.preferredHeight: 72
+                        radius: 7
+                        color: bsMouse.pressed ? "#FECACA" : "#FEF2F2"
+                        border.color: "#FECACA"
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            renderType: Text.NativeRendering
+                            text: "\u232B DEL"
+                            color: "#B91C1C"
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 16
+                        }
+                        MouseArea {
+                            id: bsMouse
+                            anchors.fill: parent
+                            onClicked: {
+                                if (wizard.textKeyboardText.length > 0)
+                                    wizard.textKeyboardText = wizard.textKeyboardText.slice(0, -1)
+                            }
+                        }
+                    }
+                }
+
+                // Row 4: SHIFT + ZXCVBNM + . /
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Rectangle {
+                        Layout.preferredWidth: 112
+                        Layout.preferredHeight: 72
+                        radius: 7
+                        color: wizard.textKeyboardShift ? "#2D83B2" : "#E2E8F0"
+                        border.color: wizard.textKeyboardShift ? "#1E6B96" : "#CBD5E1"
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            renderType: Text.NativeRendering
+                            text: "\u21E7 CAPS"
+                            color: wizard.textKeyboardShift ? "#FFFFFF" : "#1E293B"
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 15
+                        }
+                        MouseArea { anchors.fill: parent; onClicked: wizard.textKeyboardShift = !wizard.textKeyboardShift }
+                    }
+                    Repeater {
+                        model: ["z", "x", "c", "v", "b", "n", "m", ".", "/"]
+                        delegate: Rectangle {
+                            id: r4Key
+                            required property string modelData
+                            readonly property string ch: wizard.textKeyboardShift ? modelData.toUpperCase() : modelData
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 72
+                            radius: 7
+                            color: r4Mouse.pressed ? "#CBD5E1" : "#F8FAFC"
+                            border.color: "#CBD5E1"
+                            border.width: 1
+                            Text {
+                                anchors.centerIn: parent
+                                renderType: Text.NativeRendering
+                                text: r4Key.ch
+                                color: "#0F172A"
+                                font.family: "Consolas"
+                                font.bold: true
+                                font.pixelSize: 22
+                            }
+                            MouseArea {
+                                id: r4Mouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (wizard.textKeyboardText.length < 48)
+                                        wizard.textKeyboardText += r4Key.ch
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Bottom Action Row: SPACE · CANCEL · APPLY
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 72
+                        radius: 7
+                        color: spMouse.pressed ? "#CBD5E1" : "#F8FAFC"
+                        border.color: "#CBD5E1"
+                        border.width: 1
+                        Text { anchors.centerIn: parent; renderType: Text.NativeRendering; text: "SPACE"; color: "#475569"; font.bold: true; font.pixelSize: 16 }
+                        MouseArea {
+                            id: spMouse
+                            anchors.fill: parent
+                            onClicked: {
+                                if (wizard.textKeyboardText.length < 48)
+                                    wizard.textKeyboardText += " "
+                            }
+                        }
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: 180
+                        Layout.preferredHeight: 72
+                        radius: 7
+                        color: "#E2E8F0"
+                        Text { anchors.centerIn: parent; renderType: Text.NativeRendering; text: "CANCEL"; color: "#1E293B"; font.bold: true; font.pixelSize: 16 }
+                        MouseArea { anchors.fill: parent; onClicked: wizard.textKeyboardOpen = false }
+                    }
+                    Rectangle {
+                        Layout.preferredWidth: 220
+                        Layout.preferredHeight: 72
+                        radius: 7
+                        color: "#2D83B2"
+                        Text { anchors.centerIn: parent; renderType: Text.NativeRendering; text: "APPLY"; color: "#FFFFFF"; font.bold: true; font.pixelSize: 18 }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                var cleaned = wizard.textKeyboardText.trim()
+                                if (cleaned.length > 0)
+                                    wizard.partName = cleaned
+                                wizard.textKeyboardOpen = false
+                            }
+                        }
                     }
                 }
             }
