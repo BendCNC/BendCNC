@@ -38,3 +38,5 @@ Production port of the designer `v11-gemini-precision` wizard.
   - program generation (bends, preview JSON and final positions)
 
 - Sharpness: the offscreen layer/MultiEffect mask is enabled only during the open/close animation; at rest the wizard renders directly (sharp NativeRendering text) and four Canvas corner caps keep the rounded corners.
+
+- Text sharpness: Canvas `fillText` is grayscale-AA raster and looks soft under Windows scaling. The profile canvas (step 1) and the 3D tag canvas (step 2) draw only shapes/pills; their label text is collected into `textLabels` and rendered by a child `Repeater` of QML `Text` (NativeRendering; rotated stencil tags use QtRendering with outline). Do not set `canvasSize` for HiDPI: it is a logical size and shrinks the drawing (reverted `bcb7110`).

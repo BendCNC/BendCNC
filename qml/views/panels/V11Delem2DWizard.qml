@@ -2306,9 +2306,28 @@ Rectangle {
                             return { kind: "empty", index: -1, lay: lay }
                         }
 
+                        // Label text is drawn by QML Text (NativeRendering) above the canvas:
+                        // Canvas fillText is grayscale-AA raster and looks soft on scaled displays.
+                        property var textLabels: []
+                        Repeater {
+                            model: profileCanvas.textLabels
+                            Text {
+                                required property var modelData
+                                x: Math.round(modelData.x - implicitWidth / 2)
+                                y: Math.round(modelData.y - implicitHeight / 2)
+                                text: modelData.t
+                                color: modelData.c
+                                font.family: "Consolas"
+                                font.bold: true
+                                font.pixelSize: modelData.s
+                                renderType: Text.NativeRendering
+                            }
+                        }
+
                         onPaint: {
                             var ctx = getContext("2d")
                             ctx.reset()
+                            var lbls = []
                             ctx.fillStyle = "#14181F"
                             ctx.fillRect(0, 0, width, height)
 
@@ -2369,7 +2388,7 @@ Rectangle {
                                     ctx.fillStyle = "#FEF2F2"
                                     ctx.textAlign = "center"
                                     ctx.textBaseline = "middle"
-                                    ctx.fillText(gTxt, gx2, gy2 - 16.5)
+                                    lbls.push({ t: gTxt, x: gx2, y: gy2 - 16.5, c: "#FEF2F2", s: 10 })
                                     ctx.restore()
                                 }
                             }
@@ -2424,7 +2443,7 @@ Rectangle {
                                 ctx.fillStyle = "#FFFFFF"
                                 ctx.textAlign = "center"
                                 ctx.textBaseline = "middle"
-                                ctx.fillText(txt, lx, ly)
+                                lbls.push({ t: txt, x: lx, y: ly, c: "#FFFFFF", s: 11 })
                             }
 
                             // Draw corners / bend vertices & angle pills (tap corner to select & edit angle)
@@ -2463,8 +2482,9 @@ Rectangle {
                                 ctx.fillStyle = isSelB ? "#FEF3C7" : "#CBD5E1"
                                 ctx.textAlign = "center"
                                 ctx.textBaseline = "middle"
-                                ctx.fillText(bTxt, bp.x, bp.y - 22)
+                                lbls.push({ t: bTxt, x: bp.x, y: bp.y - 22, c: isSelB ? "#FEF3C7" : "#CBD5E1", s: 10 })
                             }
+                            textLabels = lbls
 
                             // Opposite open endpoint dot (clickable to switch active draw end!)
                             var inactiveHover = (hoverEndpoint !== "" && hoverEndpoint !== wizard.activeDrawEnd)
@@ -3048,6 +3068,25 @@ Rectangle {
                     Canvas {
                         id: integratedTagsCanvas
                         anchors.fill: parent
+                        // Tag text as sharp QML Text (see profileCanvas.textLabels).
+                        property var textLabels: []
+                        Repeater {
+                            model: integratedTagsCanvas.textLabels
+                            Text {
+                                required property var modelData
+                                x: Math.round(modelData.x - implicitWidth / 2)
+                                y: Math.round(modelData.y - implicitHeight / 2)
+                                rotation: modelData.r || 0
+                                text: modelData.t
+                                color: modelData.c
+                                style: modelData.o ? Text.Outline : Text.Normal
+                                styleColor: modelData.o || "transparent"
+                                font.family: "Consolas"
+                                font.bold: true
+                                font.pixelSize: modelData.s
+                                renderType: (modelData.r || 0) === 0 ? Text.NativeRendering : Text.QtRendering
+                            }
+                        }
                         z: 6
                         visible: wizard.currentStep === 2 && wizard.wizardTagsVisible
                             && wizard.tagStyleMode !== "CLASSIC"
@@ -3066,6 +3105,8 @@ Rectangle {
                         onPaint: {
                             var ctx = getContext("2d")
                             ctx.reset()
+                            var lbls = []
+                            textLabels = lbls
                             var live = wizardLive3DLoader.item
                             var pg = wizard.livePartGeomRef
                             if (!live || !pg || !pg.bendAnchors || live.transitioning) return
@@ -3107,18 +3148,12 @@ Rectangle {
                                     var tx = nearEnd.x + (farEnd.x - nearEnd.x) * tPos
                                     var ty = nearEnd.y + (farEnd.y - nearEnd.y) * tPos
 
-                                    ctx.save()
-                                    ctx.translate(tx, ty)
-                                    ctx.rotate(ang)
-                                    ctx.font = isNext ? "bold 11px Consolas" : "bold 10px Consolas"
-                                    ctx.textAlign = "center"
-                                    ctx.textBaseline = "bottom"
-                                    ctx.lineWidth = 3
-                                    ctx.strokeStyle = isNext ? "rgba(255, 255, 255, 0.85)" : "rgba(255, 255, 255, 0.65)"
-                                    ctx.strokeText(lbl, 0, -4)
-                                    ctx.fillStyle = isNext ? "#1D4ED8" : "rgba(15, 23, 42, 0.78)"
-                                    ctx.fillText(lbl, 0, -4)
-                                    ctx.restore()
+                                    // Baseline 4 px above the bend line, rotated with it.
+                                    var off = 4 + (isNext ? 6.5 : 6)
+                                    lbls.push({ t: lbl, x: tx + Math.sin(ang) * off, y: ty - Math.cos(ang) * off,
+                                        r: ang * 180 / Math.PI, s: isNext ? 11 : 10,
+                                        c: isNext ? "#1D4ED8" : "#2B3442",
+                                        o: isNext ? "#D9FFFFFF" : "#A6FFFFFF" })
                                 } else if (isEdge) {
                                     // EDGE MINI-TAGS: Anchored outside the nearest free sheet edge with a subtle leader tick
                                     var eNear = (p0.y >= p1.y) ? p0 : p1
@@ -3147,24 +3182,15 @@ Rectangle {
                                     ctx.beginPath()
                                     ctx.roundedRect(ox - tw / 2, oy - th / 2, tw, th, 4, 4)
                                     ctx.fill(); ctx.stroke()
-                                    ctx.fillStyle = isNext ? "#1D4ED8" : "#CBD5E1"
-                                    ctx.textAlign = "center"
-                                    ctx.textBaseline = "middle"
-                                    ctx.fillText(lbl, ox, oy)
                                     ctx.restore()
+                                    lbls.push({ t: lbl, x: ox, y: oy, s: 10, c: isNext ? "#1D4ED8" : "#CBD5E1" })
                                 } else if (isHybrid && isSide) {
                                     // HYBRID 2D SIDE: Minimalist micro-markers floating slightly above bend vertex
-                                    var sx = pm.x
-                                    var sy = pm.y - 16
-                                    ctx.save()
-                                    ctx.font = "bold 10px Consolas"
-                                    ctx.textAlign = "center"
-                                    ctx.textBaseline = "middle"
-                                    ctx.fillStyle = isNext ? "#38BDF8" : "rgba(203, 213, 225, 0.72)"
-                                    ctx.fillText(String(a.label || ""), sx, sy)
-                                    ctx.restore()
+                                    lbls.push({ t: String(a.label || ""), x: pm.x, y: pm.y - 16, s: 10,
+                                        c: isNext ? "#38BDF8" : "#B8CBD5E1" })
                                 }
                             }
+                            textLabels = lbls
                         }
                     }
 
