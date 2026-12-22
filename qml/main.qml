@@ -1169,6 +1169,7 @@ ApplicationWindow {
                     active: bend2DWizardFrame.visible
                     source: "views/panels/V11Delem2DWizard.qml"
                     onLoaded: {
+                        item.appState = appState
                         item.dataStore = Qt.binding(function() { return appState.programToolingLibrary })
                         item.tagStyleMode = Qt.binding(function() { return appState.bendTagStyle })
                     }

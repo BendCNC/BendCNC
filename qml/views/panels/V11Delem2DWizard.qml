@@ -9,6 +9,7 @@ import "../.." as Production
 // over the Right Panel while designing a multi-bend part.
 Rectangle {
     id: wizard
+    property var appState: null
     property var dataStore: null
     signal closeRequested()
     signal generateRequested()
@@ -335,6 +336,74 @@ Rectangle {
     property string activeDrawEnd: "end" // "start" | "end" (which open tip holds the red dot)
     property real baseHeadingRad: 0.0
     property bool touchDrawEnabled: true
+    property var undoStack: []
+    property var redoStack: []
+
+    function captureProfileSnapshot() {
+        var fCopy = []
+        for (var i = 0; i < flanges.length; ++i)
+            fCopy.push(Object.assign({}, flanges[i]))
+        var bCopy = []
+        for (var j = 0; j < bends.length; ++j)
+            bCopy.push(Object.assign({}, bends[j]))
+        return {
+            flanges: fCopy,
+            bends: bCopy,
+            baseHeadingRad: baseHeadingRad,
+            activeDrawEnd: activeDrawEnd,
+            selectedFlange: selectedFlange,
+            selectedBend: selectedBend,
+            step1SelectionKind: step1SelectionKind
+        }
+    }
+
+    function pushUndoSnapshot() {
+        var st = undoStack.slice()
+        st.push(captureProfileSnapshot())
+        if (st.length > 40)
+            st.shift()
+        undoStack = st
+        redoStack = []
+    }
+
+    function restoreProfileSnapshot(snap) {
+        if (!snap) return
+        baseHeadingRad = Number(snap.baseHeadingRad || 0.0)
+        activeDrawEnd = String(snap.activeDrawEnd || "end")
+        flanges = snap.flanges ? snap.flanges.slice() : [{ len: 2.00 }]
+        bends = snap.bends ? snap.bends.slice() : []
+        selectedFlange = Math.max(0, Math.min(Number(snap.selectedFlange || 0), flanges.length - 1))
+        selectedBend = bends.length > 0 ? Math.max(0, Math.min(Number(snap.selectedBend || 0), bends.length - 1)) : 0
+        step1SelectionKind = String(snap.step1SelectionKind || "flange")
+        stepOverrides = ({})
+        autoComputeSequence()
+    }
+
+    function undoProfile() {
+        if (undoStack.length === 0) return
+        var r = redoStack.slice()
+        r.push(captureProfileSnapshot())
+        if (r.length > 40)
+            r.shift()
+        redoStack = r
+        var u = undoStack.slice()
+        var prev = u.pop()
+        undoStack = u
+        restoreProfileSnapshot(prev)
+    }
+
+    function redoProfile() {
+        if (redoStack.length === 0) return
+        var u = undoStack.slice()
+        u.push(captureProfileSnapshot())
+        if (u.length > 40)
+            u.shift()
+        undoStack = u
+        var r = redoStack.slice()
+        var next = r.pop()
+        redoStack = r
+        restoreProfileSnapshot(next)
+    }
 
     // Touch Numeric Keypad & Material Picker Overlay State (for press brake touchscreen input)
     property bool keypadOpen: false
@@ -1141,6 +1210,7 @@ Rectangle {
     // Profile Manipulation Helpers
     // =========================================================================
     function loadTemplate(kind) {
+        pushUndoSnapshot()
         generatedBanner = ""
         baseHeadingRad = 0.0
         activeDrawEnd = "end"
@@ -1209,19 +1279,39 @@ Rectangle {
 
     function appendSegment(angleDeg, dirStr) {
         if (flanges.length >= 8) return
+        pushUndoSnapshot()
         var nf = flanges.slice()
         var nb = bends.slice()
-        nf.push({ len: 1.50, ref: refMode })
-        nb.push({ angle: angleDeg, dir: dirStr })
-        flanges = nf
-        bends = nb
-        selectedFlange = flanges.length - 1
-        selectedBend = bends.length - 1
+        if (activeDrawEnd === "start") {
+            var turn = (180 - Number(angleDeg || 90)) * Math.PI / 180
+            var newBaseH = baseHeadingRad + (dirStr === "up" ? turn : -turn)
+            while (newBaseH > Math.PI) newBaseH -= Math.PI * 2
+            while (newBaseH < -Math.PI) newBaseH += Math.PI * 2
+            baseHeadingRad = newBaseH
+            nf.unshift({ len: 1.50, ref: refMode })
+            nb.unshift({ angle: angleDeg, dir: dirStr })
+            flanges = nf
+            bends = nb
+            selectedFlange = 0
+            selectedBend = 0
+            step1SelectionKind = "flange"
+            activeDrawEnd = "start"
+        } else {
+            nf.push({ len: 1.50, ref: refMode })
+            nb.push({ angle: angleDeg, dir: dirStr })
+            flanges = nf
+            bends = nb
+            selectedFlange = flanges.length - 1
+            selectedBend = bends.length - 1
+            step1SelectionKind = "flange"
+            activeDrawEnd = "end"
+        }
         autoComputeSequence()
     }
 
     function removeLastSegment() {
         if (flanges.length <= 1) return
+        pushUndoSnapshot()
         var nf = flanges.slice(0, flanges.length - 1)
         var nb = bends.length > 0 ? bends.slice(0, bends.length - 1) : []
         flanges = nf
@@ -1232,6 +1322,7 @@ Rectangle {
     }
 
     function resetSketch() {
+        pushUndoSnapshot()
         generatedBanner = ""
         partName = "Custom-Profile-12in"
         flanges = [{ len: 2.00 }]
@@ -1247,6 +1338,7 @@ Rectangle {
 
     function prependFreehandSegment(lenIn, angleDeg, dirStr, newBaseHeadingRad) {
         if (flanges.length >= 8) return
+        pushUndoSnapshot()
         var nf = [{ len: Math.max(0.25, Math.min(16.0, Math.round(lenIn * 4) / 4)) }].concat(flanges.slice())
         var nb = [{ angle: Math.max(30.0, Math.min(170.0, Math.round(angleDeg * 2) / 2)), dir: dirStr }].concat(bends.slice())
         baseHeadingRad = newBaseHeadingRad
@@ -1277,6 +1369,7 @@ Rectangle {
 
     function appendFreehandSegment(lenIn, angleDeg, dirStr) {
         if (flanges.length >= 8) return
+        pushUndoSnapshot()
         var nf = flanges.slice()
         var nb = bends.slice()
         nf.push({ len: Math.max(0.25, Math.min(16.0, Math.round(lenIn * 4) / 4)) })
@@ -1304,6 +1397,7 @@ Rectangle {
     }
 
     function updateSelectedFlange(delta) {
+        pushUndoSnapshot()
         var nf = flanges.slice()
         var cur = Number(nf[selectedFlange].len || 1.0)
         nf[selectedFlange] = {
@@ -1315,6 +1409,7 @@ Rectangle {
 
     function updateSelectedBendAngle(delta) {
         if (selectedBend < 0 || selectedBend >= bends.length) return
+        pushUndoSnapshot()
         var nb = bends.slice()
         var cur = Number(nb[selectedBend].angle || 90.0)
         nb[selectedBend] = {
@@ -1326,6 +1421,7 @@ Rectangle {
 
     function setSelectedBendType(newType) {
         if (selectedBend < 0 || selectedBend >= bends.length) return
+        pushUndoSnapshot()
         var nb = bends.slice()
         var cur = Object.assign({}, nb[selectedBend])
         cur.bendType = newType
@@ -1344,6 +1440,7 @@ Rectangle {
 
     function splitSelectedFlange() {
         if (flanges.length >= 8 || selectedFlange < 0 || selectedFlange >= flanges.length) return
+        pushUndoSnapshot()
         var fi = selectedFlange
         var half = Math.max(0.40, Math.round((Number(flanges[fi].len || 1.0) * 0.5) * 100) / 100)
         var fRef = flangeRef(fi)
@@ -1361,6 +1458,7 @@ Rectangle {
 
     function deleteSelectedFlange() {
         if (flanges.length <= 1 || selectedFlange < 0 || selectedFlange >= flanges.length) return
+        pushUndoSnapshot()
         var fi = selectedFlange
         var nf = flanges.slice()
         nf.splice(fi, 1)
@@ -1377,6 +1475,7 @@ Rectangle {
 
     function toggleSelectedBendDir() {
         if (selectedBend < 0 || selectedBend >= bends.length) return
+        pushUndoSnapshot()
         var nb = bends.slice()
         nb[selectedBend] = Object.assign({}, nb[selectedBend], {
             dir: nb[selectedBend].dir === "up" ? "down" : "up"
@@ -1759,13 +1858,20 @@ Rectangle {
                         columnSpacing: 5
 
                         Repeater {
-                            model: [
+                            model: wizard.activeDrawEnd === "start" ? [
                                 { lbl: "\u2196 135\u00B0", ang: 135, dir: "up" },
                                 { lbl: "\u2191 90\u00B0", ang: 90, dir: "up" },
                                 { lbl: "\u2197 45\u00B0", ang: 45, dir: "up" },
                                 { lbl: "\u2199 135\u00B0", ang: 135, dir: "down" },
                                 { lbl: "\u2193 90\u00B0", ang: 90, dir: "down" },
                                 { lbl: "\u2198 45\u00B0", ang: 45, dir: "down" }
+                            ] : [
+                                { lbl: "\u2196 45\u00B0", ang: 45, dir: "up" },
+                                { lbl: "\u2191 90\u00B0", ang: 90, dir: "up" },
+                                { lbl: "\u2197 135\u00B0", ang: 135, dir: "up" },
+                                { lbl: "\u2199 45\u00B0", ang: 45, dir: "down" },
+                                { lbl: "\u2193 90\u00B0", ang: 90, dir: "down" },
+                                { lbl: "\u2198 135\u00B0", ang: 135, dir: "down" }
                             ]
                             delegate: Rectangle {
                                 id: dirBtn
@@ -2654,23 +2760,52 @@ Rectangle {
 
                         Rectangle {
                             Layout.preferredHeight: 28
-                            implicitWidth: undoLbl.implicitWidth + 16
+                            implicitWidth: undoLbl.implicitWidth + 14
                             radius: 5
                             color: "#E61E293B"
                             border.color: "#475569"
                             border.width: 1
-                            opacity: wizard.flanges.length > 1 ? 1.0 : 0.45
+                            opacity: wizard.undoStack.length > 0 ? 1.0 : 0.40
                             Text {
                                 id: undoLbl
                                 anchors.centerIn: parent
                                 renderType: Text.NativeRendering
-                                text: "\u21B6  " + qsTr("UNDO")
+                                text: "\u21B6 " + qsTr("UNDO")
                                 color: "#F8FAFC"
                                 font.family: "Segoe UI"
                                 font.bold: true
                                 font.pixelSize: 10
                             }
-                            MouseArea { anchors.fill: parent; onClicked: wizard.removeLastSegment() }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: wizard.undoStack.length > 0
+                                onClicked: wizard.undoProfile()
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.preferredHeight: 28
+                            implicitWidth: redoLbl.implicitWidth + 14
+                            radius: 5
+                            color: "#E61E293B"
+                            border.color: "#475569"
+                            border.width: 1
+                            opacity: wizard.redoStack.length > 0 ? 1.0 : 0.40
+                            Text {
+                                id: redoLbl
+                                anchors.centerIn: parent
+                                renderType: Text.NativeRendering
+                                text: "\u21B7 " + qsTr("REDO")
+                                color: "#F8FAFC"
+                                font.family: "Segoe UI"
+                                font.bold: true
+                                font.pixelSize: 10
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: wizard.redoStack.length > 0
+                                onClicked: wizard.redoProfile()
+                            }
                         }
 
                         Rectangle {
@@ -4179,6 +4314,7 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
+                    spacing: 12
                     ColumnLayout {
                         spacing: 2
                         Text {
@@ -4191,7 +4327,7 @@ Rectangle {
                         }
                         Text {
                             renderType: Text.NativeRendering
-                            text: wizard.partName + "  \u00B7  " + wizard.materials[wizard.materialIndex].name
+                            text: wizard.materials[wizard.materialIndex].name
                                 + " (" + wizard.thickness.toFixed(4) + "\")  \u00B7  "
                                 + wizard.punches[wizard.punchIndex].name + " / " + wizard.dies[wizard.dieIndex].name
                             color: "#475569"
@@ -4200,6 +4336,92 @@ Rectangle {
                         }
                     }
                     Item { Layout.fillWidth: true }
+                    // Editable Program Name (direct keyboard + touchscreen OnScreenKeyboard)
+                    RowLayout {
+                        spacing: 6
+                        Text {
+                            renderType: Text.NativeRendering
+                            text: qsTr("PROGRAM NAME")
+                            color: "#475569"
+                            font.family: "Segoe UI"
+                            font.bold: true
+                            font.pixelSize: 10
+                            font.letterSpacing: 0.5
+                        }
+                        Rectangle {
+                            Layout.preferredWidth: 240
+                            Layout.preferredHeight: 34
+                            radius: 6
+                            color: "#F8FAFC"
+                            border.color: partNameInput.activeFocus ? "#2D83B2" : "#CBD5E1"
+                            border.width: partNameInput.activeFocus ? 2 : 1
+                            TextInput {
+                                id: partNameInput
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                verticalAlignment: TextInput.AlignVCenter
+                                text: wizard.partName
+                                color: "#0F172A"
+                                font.family: "Consolas"
+                                font.bold: true
+                                font.pixelSize: 12
+                                clip: true
+                                selectByMouse: true
+                                maximumLength: 48
+                                onTextEdited: {
+                                    var trimmed = text.trim()
+                                    wizard.partName = trimmed.length > 0 ? text : ""
+                                }
+                                onEditingFinished: {
+                                    var trimmed = text.trim()
+                                    if (trimmed.length === 0) {
+                                        wizard.partName = "Custom-Profile-12in"
+                                        text = wizard.partName
+                                    } else {
+                                        wizard.partName = trimmed
+                                    }
+                                }
+                            }
+                        }
+                        Rectangle {
+                            Layout.preferredHeight: 34
+                            implicitWidth: editNameLbl.implicitWidth + 18
+                            radius: 6
+                            color: editNameMouse.pressed ? "#BAE6FD" : "#E0F2FE"
+                            border.color: "#2D83B2"
+                            border.width: 1
+                            Text {
+                                id: editNameLbl
+                                anchors.centerIn: parent
+                                renderType: Text.NativeRendering
+                                text: qsTr("\u270E EDIT")
+                                color: "#0369A1"
+                                font.family: "Segoe UI"
+                                font.bold: true
+                                font.pixelSize: 11
+                            }
+                            MouseArea {
+                                id: editNameMouse
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    var st = wizard.appState
+                                    if (st && typeof st.openOnScreenKeyboard === "function") {
+                                        partNameInput.text = wizard.partName
+                                        st.openOnScreenKeyboard(partNameInput, false, qsTr("PROGRAM NAME"), function(val) {
+                                            var cleaned = String(val || "").trim()
+                                            if (cleaned.length > 0)
+                                                wizard.partName = cleaned
+                                        })
+                                    } else {
+                                        partNameInput.forceActiveFocus()
+                                        partNameInput.selectAll()
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Rectangle {
                         Layout.preferredHeight: 34
                         implicitWidth: okBadgeTxt.implicitWidth + 20
