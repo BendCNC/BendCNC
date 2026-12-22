@@ -114,6 +114,7 @@ ApplicationWindow {
     property var runSmokeFailures: []
 
     onSelectedTabChanged: {
+        appState.cadStudioOpen = false
         tabLoadError = ""
         cycleWaitTicks = 0
         cycleReadyTab = -1
@@ -582,6 +583,10 @@ ApplicationWindow {
             console.log("CAD-AUTOMATION-MOVE request=" + requestedMove
                         + " order=" + appState.cadBends.map(function(row) { return row.id }).join(","))
         }
+        if (argumentValue("--cad-studio=", "").length > 0)
+            appState.cadStudioOpen = true
+        if (Qt.application.arguments.indexOf("--cad-picker") !== -1)
+            leftTabLoader.item.openImportPicker()
         if (Qt.application.arguments.indexOf("--cad-generate") !== -1) {
             appState.cadAction("generate")
             preserveCadResultForCapture = Qt.application.arguments.indexOf("--capture-cad-result") !== -1
@@ -1130,16 +1135,23 @@ ApplicationWindow {
                     }
                 }
 
-                // 2D profile wizard: expands over the left + right columns.
+                // 2D profile wizard or CAD studio: expands over the left + right columns.
                 Rectangle {
                     id: bend2DWizardFrame
+                    readonly property bool wizardOpen: appState.bend2DWizardOpen
+                    readonly property bool studioOpen: appState.cadStudioOpen
+                    readonly property bool open: wizardOpen || studioOpen
+                    // Keeps the page loaded while the frame closes.
+                    property bool studioPage: false
+                    onWizardOpenChanged: if (wizardOpen) studioPage = false
+                    onStudioOpenChanged: if (studioOpen) studioPage = true
                     readonly property real collapsedWidth: columnLeftHost.width
                     readonly property real expandedWidth: columnRightHost.x + columnRightHost.width - columnLeftHost.x
                     x: columnLeftHost.parent.x + columnLeftHost.x
                     y: columnLeftHost.parent.y + columnLeftHost.y
                     height: columnLeftHost.height
-                    width: appState.bend2DWizardOpen ? expandedWidth : collapsedWidth
-                    opacity: appState.bend2DWizardOpen ? 1 : 0
+                    width: open ? expandedWidth : collapsedWidth
+                    opacity: open ? 1 : 0
                     visible: opacity > 0.01
                     radius: 7
                     color: "#E5E7EB"
@@ -1161,21 +1173,45 @@ ApplicationWindow {
                     Behavior on opacity { NumberAnimation { duration: 180 } }
                     MouseArea { anchors.fill: parent }  // block clicks to panels underneath
 
+                // The studio covers STOP, so it never stays open during a run.
+                Connections {
+                    target: appState
+                    function onRunActiveChanged() {
+                        if (appState.runActive)
+                            appState.cadStudioOpen = false
+                    }
+                }
+
                 Loader {
                     id: bend2DWizardLoader
                     // Fixed full size so the wizard is revealed (not re-laid-out) while the frame animates.
                     width: bend2DWizardFrame.expandedWidth
                     height: parent.height
                     active: bend2DWizardFrame.visible
-                    source: "views/panels/V11Delem2DWizard.qml"
+                    source: bend2DWizardFrame.studioPage ? "views/panels/CadStudioView.qml"
+                                                         : "views/panels/V11Delem2DWizard.qml"
                     onLoaded: {
                         item.appState = appState
+                        if (bend2DWizardFrame.studioPage) {
+                            item.viewMode = Number(argumentValue("--cad-studio=", "0"))
+                            item.playing = Qt.application.arguments.indexOf("--cad-studio-play") !== -1
+                            return
+                        }
                         item.dataStore = Qt.binding(function() { return appState.programToolingLibrary })
                         item.tagStyleMode = Qt.binding(function() { return appState.bendTagStyle })
                     }
                     Connections {
                         target: bend2DWizardLoader.item
-                        function onCloseRequested() { appState.bend2DWizardOpen = false }
+                        ignoreUnknownSignals: true
+                        function onCloseRequested() {
+                            appState.bend2DWizardOpen = false
+                            appState.cadStudioOpen = false
+                        }
+                        function onImportRequested() {
+                            appState.cadStudioOpen = false
+                            leftTabLoader.item.openImportPicker()
+                        }
+                        function onToolingDetailsRequested() { leftTabLoader.item.openToolingOptions() }
                         function onGenerateRequested() {
                             var w = bend2DWizardLoader.item
                             if (appState.generateWizardProgram(w.partName, w.compiledProgramBends, w.compiledPreviewJson)) {

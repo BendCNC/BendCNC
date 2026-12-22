@@ -803,6 +803,7 @@ QtObject {
     // 3D bend tag style shown by the 2D profile wizard: CLASSIC | STENCIL | EDGE | HYBRID.
     property string bendTagStyle: "HYBRID"
     property bool bend2DWizardOpen: false
+    property bool cadStudioOpen: false
     // Traditional 2D Placement is retired; LIVE (3D) is the default scene.
     property string runSceneMode: "LIVE"
     property bool runBendListVisible: false
@@ -7319,6 +7320,7 @@ QtObject {
     }
 
     function showCadGenerationResult(saved) {
+        cadStudioOpen = false
         var resultRows = []
         for (var index = 0; index < cadBends.length; index++) {
             var bend = cadBends[index]
@@ -9582,6 +9584,91 @@ QtObject {
         }
     }
 
+    // Program records for the current CAD rows. Shared by GENERATE and the CAD
+    // studio simulation so both use the same positions, tooling and stations.
+    function cadProgramBendRecords(storedBends) {
+        var generatedBends = []
+        for (var i = 0; i < cadBends.length; i++) {
+            var cadBend = cadBends[i]
+            var selectedPunch = findById(cadPunchCatalog, cadBend.punchId || "")
+            var selectedDie = findById(cadDieCatalog, cadBend.dieId || "")
+            var bendCalculation = calcBendParity({
+                materialThickness: cadThicknessValue,
+                bendWidth: cadBend.widthValue,
+                desiredBendAngle: cadBend.angleValue,
+                angleCompensation: cadSpringBack,
+                punchToMaterialClearance: 0.0306
+            }, selectedPunch, selectedDie, cadSelectedMaterial)
+            if (!bendCalculation)
+                return { bends: [], failedBend: i + 1 }
+            generatedBends.push({
+                id: uniqueEntityId("bend", [storedBends, generatedBends]),
+                seq: i + 1,
+                name: cadProgramName + "-#" + String(cadBend.seq || i + 1),
+                angle: cadBend.angle || formatNumber(cadBend.angleValue, 1, "90.0"),
+                compensation: formatNumber(cadSpringBack, 1, "0.0"),
+                state: "CAD",
+                // Canonical editable inputs, identical to the calculation
+                // above, so CREATE BEND can edit/save and reloads keep
+                // the same START/FINAL depths.
+                materialThickness: cadThicknessValue,
+                desiredBendAngle: cadBend.angleValue,
+                angleCompensation: cadSpringBack,
+                angleCompensationReversed: false,
+                punchToMaterialClearance: 0.0306,
+                additionalRetractAfterBend: 0,
+                bendWidth: cadBend.widthValue,
+                width: formatNumber(cadBend.widthValue, 3, "0.000"),
+                backGaugeXPosition: finiteNumber(cadBend.processBgPosition, 0),
+                backGaugeRPosition: finiteNumber(cadBend.bgrValue, 0),
+                // Collision-checked unfold plan: side of the die the part
+                // enters from (flip) and the gauged edge distance.
+                unfoldFlip: cadBend.unfoldFlip === true,
+                direction: String(cadBend.dir || "UP").toUpperCase(),
+                // Planner tool frame is +X toward the backgauge; LIVE is
+                // +X toward the operator, so planned punches are drawn
+                // X-reflected unless the planner mounted them reversed.
+                unfoldPlanned: cadBend.unfoldStageId !== undefined,
+                unfoldPunchMirror: cadBend.unfoldPunchMirror === true,
+                unfoldGaugeIn: finiteNumber(cadBend.unfoldGaugeIn, NaN),
+                backGaugeRetractIn: finiteNumber(cadBend.backGaugeRetractIn, NaN),
+                backGaugeJogSpeed: 100,
+                x: formatNumber(cadBend.processBgPosition, 4, "0.0000"),
+                r: formatNumber(cadBend.bgrValue, 4, "0.0000"),
+                speed: "100.000",
+                tonnage: cadBend.tonnage || formatNumber(cadBend.tonnageValue, 3, "0.000"),
+                thickness: cadThickness.replace(" in", ""),
+                material: cadMaterial,
+                materialId: cadSelectedMaterial && cadSelectedMaterial.id
+                    ? cadSelectedMaterial.id : "",
+                punch: cadBend.punchName || cadBend.punch || "Punch",
+                die: cadBend.dieName || cadBend.die || "Die",
+                punchId: cadBend.punchId || "",
+                dieId: cadBend.dieId || "",
+                vdieValue: cadBend.vdieValue || 0,
+                vdie: cadBend.vdie || "",
+                toolingPhaseIndex: finiteNumber(cadBend.toolingPhaseIndex, 0),
+                punchSegmentWidths: cadBend.punchSegmentWidths
+                    ? cadBend.punchSegmentWidths.slice(0) : [],
+                dieSegmentWidths: cadBend.dieSegmentWidths
+                    ? cadBend.dieSegmentWidths.slice(0) : [],
+                punchSegmentStartIn: finiteNumber(cadBend.punchSegmentStartIn, NaN),
+                dieSegmentStartIn: finiteNumber(cadBend.dieSegmentStartIn, NaN),
+                toolingRackIndex: finiteNumber(cadBend.toolingRackIndex, NaN),
+                toolingStationOffsetIn: finiteNumber(cadBend.toolingStationOffsetIn, 0),
+                toolingCoStations: cadBend.toolingCoStations || [],
+        toolingBendCenterIn: cadBend.toolingBendCenterIn !== undefined ? cadBend.toolingBendCenterIn : null,
+                punchInventoryShortage: cadBend.punchInventoryShortage === true,
+                dieInventoryShortage: cadBend.dieInventoryShortage === true,
+                startPosition: formatNumber(bendCalculation.startSafetyClearance, 4, "0.0000"),
+                clampPosition: formatNumber(bendCalculation.clampPosition, 4, "0.0000"),
+                finalPosition: formatNumber(bendCalculation.inUseFinalBendPosition, 4, "0.0000"),
+                notes: "Imported from CAD (" + cadPartName + ", " + (cadBend.dir || "UP") + ")\nSuggested sequence: " + String(cadBend.seq || i + 1) + "\nReference: " + (cadBend.ref || "EDGE") + " " + (cadBend.bg || "0.0000") + "\nSuggested setup: " + (cadBend.setup || "") + "\nSuggested punch: " + (cadBend.punchName || "") + "\nSuggested die: " + (cadBend.dieName || "")
+            })
+        }
+        return { bends: generatedBends, failedBend: 0 }
+    }
+
     function cadAction(action) {
         if (action === "import") {
             cadImported = true
@@ -9618,89 +9705,14 @@ QtObject {
             if (normalizedProgramName.length === 0)
                 normalizedProgramName = "Imported Part"
             cadProgramName = normalizedProgramName
-            var generatedBends = []
             var storedBends = storageBackendReady ? loadEntities("bends") : []
-            for (var i = 0; i < cadBends.length; i++) {
-                var cadBend = cadBends[i]
-                var selectedPunch = findById(cadPunchCatalog, cadBend.punchId || "")
-                var selectedDie = findById(cadDieCatalog, cadBend.dieId || "")
-                var bendCalculation = calcBendParity({
-                    materialThickness: cadThicknessValue,
-                    bendWidth: cadBend.widthValue,
-                    desiredBendAngle: cadBend.angleValue,
-                    angleCompensation: cadSpringBack,
-                    punchToMaterialClearance: 0.0306
-                }, selectedPunch, selectedDie, cadSelectedMaterial)
-                if (!bendCalculation) {
-                    showAlarm("CAD GENERATION FAILED", "Bend " + String(i + 1)
-                        + " cannot be calculated with the selected punch, die, material, and thickness.")
-                    return
-                }
-                generatedBends.push({
-                    id: uniqueEntityId("bend", [storedBends, generatedBends]),
-                    seq: i + 1,
-                    name: cadProgramName + "-#" + String(cadBend.seq || i + 1),
-                    angle: cadBend.angle || formatNumber(cadBend.angleValue, 1, "90.0"),
-                    compensation: formatNumber(cadSpringBack, 1, "0.0"),
-                    state: "CAD",
-                    // Canonical editable inputs, identical to the calculation
-                    // above, so CREATE BEND can edit/save and reloads keep
-                    // the same START/FINAL depths.
-                    materialThickness: cadThicknessValue,
-                    desiredBendAngle: cadBend.angleValue,
-                    angleCompensation: cadSpringBack,
-                    angleCompensationReversed: false,
-                    punchToMaterialClearance: 0.0306,
-                    additionalRetractAfterBend: 0,
-                    bendWidth: cadBend.widthValue,
-                    width: formatNumber(cadBend.widthValue, 3, "0.000"),
-                    backGaugeXPosition: finiteNumber(cadBend.processBgPosition, 0),
-                    backGaugeRPosition: finiteNumber(cadBend.bgrValue, 0),
-                    // Collision-checked unfold plan: side of the die the part
-                    // enters from (flip) and the gauged edge distance.
-                    unfoldFlip: cadBend.unfoldFlip === true,
-                    direction: String(cadBend.dir || "UP").toUpperCase(),
-                    // Planner tool frame is +X toward the backgauge; LIVE is
-                    // +X toward the operator, so planned punches are drawn
-                    // X-reflected unless the planner mounted them reversed.
-                    unfoldPlanned: cadBend.unfoldStageId !== undefined,
-                    unfoldPunchMirror: cadBend.unfoldPunchMirror === true,
-                    unfoldGaugeIn: finiteNumber(cadBend.unfoldGaugeIn, NaN),
-                    backGaugeRetractIn: finiteNumber(cadBend.backGaugeRetractIn, NaN),
-                    backGaugeJogSpeed: 100,
-                    x: formatNumber(cadBend.processBgPosition, 4, "0.0000"),
-                    r: formatNumber(cadBend.bgrValue, 4, "0.0000"),
-                    speed: "100.000",
-                    tonnage: cadBend.tonnage || formatNumber(cadBend.tonnageValue, 3, "0.000"),
-                    thickness: cadThickness.replace(" in", ""),
-                    material: cadMaterial,
-                    materialId: cadSelectedMaterial && cadSelectedMaterial.id
-                        ? cadSelectedMaterial.id : "",
-                    punch: cadBend.punchName || cadBend.punch || "Punch",
-                    die: cadBend.dieName || cadBend.die || "Die",
-                    punchId: cadBend.punchId || "",
-                    dieId: cadBend.dieId || "",
-                    vdieValue: cadBend.vdieValue || 0,
-                    vdie: cadBend.vdie || "",
-                    toolingPhaseIndex: finiteNumber(cadBend.toolingPhaseIndex, 0),
-                    punchSegmentWidths: cadBend.punchSegmentWidths
-                        ? cadBend.punchSegmentWidths.slice(0) : [],
-                    dieSegmentWidths: cadBend.dieSegmentWidths
-                        ? cadBend.dieSegmentWidths.slice(0) : [],
-                    punchSegmentStartIn: finiteNumber(cadBend.punchSegmentStartIn, NaN),
-                    dieSegmentStartIn: finiteNumber(cadBend.dieSegmentStartIn, NaN),
-                    toolingRackIndex: finiteNumber(cadBend.toolingRackIndex, NaN),
-                    toolingStationOffsetIn: finiteNumber(cadBend.toolingStationOffsetIn, 0),
-                    toolingCoStations: cadBend.toolingCoStations || [],
-            toolingBendCenterIn: cadBend.toolingBendCenterIn !== undefined ? cadBend.toolingBendCenterIn : null,
-                    punchInventoryShortage: cadBend.punchInventoryShortage === true,
-                    dieInventoryShortage: cadBend.dieInventoryShortage === true,
-                    startPosition: formatNumber(bendCalculation.startSafetyClearance, 4, "0.0000"),
-                    clampPosition: formatNumber(bendCalculation.clampPosition, 4, "0.0000"),
-                    finalPosition: formatNumber(bendCalculation.inUseFinalBendPosition, 4, "0.0000"),
-                    notes: "Imported from CAD (" + cadPartName + ", " + (cadBend.dir || "UP") + ")\nSuggested sequence: " + String(cadBend.seq || i + 1) + "\nReference: " + (cadBend.ref || "EDGE") + " " + (cadBend.bg || "0.0000") + "\nSuggested setup: " + (cadBend.setup || "") + "\nSuggested punch: " + (cadBend.punchName || "") + "\nSuggested die: " + (cadBend.dieName || "")
-                })
+            var records = cadProgramBendRecords(storedBends)
+            if (records.failedBend > 0) {
+                showAlarm("CAD GENERATION FAILED", "Bend " + String(records.failedBend)
+                    + " cannot be calculated with the selected punch, die, material, and thickness.")
+                return
             }
+            var generatedBends = records.bends
             var previousPrograms = programs.slice(0)
             var previousSelectedProgramIndex = selectedProgramIndex
             var previousSelectedRunBend = selectedRunBend

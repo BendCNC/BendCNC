@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import "core/Units.js" as Units
+import "views/panels" as Panels
 
 Rectangle {
     id: root
@@ -11,16 +11,16 @@ Rectangle {
     property int draggedBendIndex: -1
     property int draggedBendTargetIndex: -1
     property int selectedBendIndex: -1
+    readonly property int rowHeight: 46
+    readonly property bool hasRows: !!appState && !!appState.cadBends && appState.cadBends.length > 0
     onSelectedBendIndexChanged: if (appState) appState.cadSelectedBendIndex = selectedBendIndex
     LayoutMetrics { id: metrics }
 
     readonly property color red: "#A82011"
     readonly property color green: "#59A60C"
     readonly property color teal: "#1B7A5A"
-    readonly property color charcoal: "#2B2C2B"
-    readonly property color grey: "#A8A8A8"
-    readonly property color lightGrey: "#E0E0E0"
-    readonly property color ink: "#232323"
+    readonly property color charcoal: "#334155"
+    readonly property color ink: "#0F172A"
     readonly property color white: "#FFFFFF"
     readonly property color orange: "orange"
     readonly property color cadWarning: "#F5A623"
@@ -54,7 +54,7 @@ Rectangle {
             return null
         return appState.cadBends[draggedBendIndex]
     }
-    color: grey
+    color: "#E5E7EB"
 
     DataStore { id: dataStore }
 
@@ -65,6 +65,9 @@ Rectangle {
 
     Connections {
         target: root.appState
+        function onCadSelectedBendIndexChanged() {
+            root.selectedBendIndex = root.appState.cadSelectedBendIndex
+        }
         function onCadBendsChanged() {
             if (!root.appState || !root.appState.cadBends || root.appState.cadBends.length === 0)
                 root.selectedBendIndex = -1
@@ -309,6 +312,8 @@ Rectangle {
         }
     }
 
+    function openToolingOptions() { toolingOptionsPopup.open() }
+
     function openImportPicker() {
         if (typeof fileIo !== "undefined" && fileIo && typeof fileIo.directoryEntries === "function") {
             if (importCurrentDirectory.length === 0) {
@@ -536,22 +541,33 @@ Rectangle {
         width: Math.min(1000, root.width - 40)
         height: Math.min(640, root.height - 40)
         modal: true
+        padding: 0
         closePolicy: Popup.CloseOnEscape
         background: Rectangle {
-            color: "#1E293B"
+            color: "#FFFFFF"
             radius: 8
-            border.color: "#475569"
+            border.color: "#CBD5E1"
             border.width: 1
+            Rectangle {
+                width: parent.width
+                height: 52
+                topLeftRadius: 8
+                topRightRadius: 8
+                color: "#1E232A"
+            }
         }
 
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 14
+            anchors.topMargin: 7
             spacing: 10
 
             // Header
             RowLayout {
                 Layout.fillWidth: true
+                Layout.preferredHeight: 38
+                Layout.bottomMargin: 6
                 spacing: 10
                 Text {
                     text: qsTr("IMPORT FUSION 360 / CAD FILE")
@@ -561,7 +577,7 @@ Rectangle {
                 }
                 Text {
                     text: root.importVisibleEntries.length + qsTr(" items")
-                    color: "#64748B"
+                    color: "#CBD5E1"
                     font.pixelSize: 12
                     Layout.fillWidth: true
                 }
@@ -634,8 +650,8 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 34
                     radius: 4
-                    color: "#0F172A"
-                    border.color: "#334155"
+                    color: "#F8FAFC"
+                    border.color: "#CBD5E1"
                     Flickable {
                         id: crumbFlick
                         anchors.fill: parent
@@ -657,13 +673,13 @@ Rectangle {
                                     Text {
                                         visible: index > 0
                                         text: " › "
-                                        color: "#475569"
+                                        color: "#CBD5E1"
                                         font.pixelSize: 13
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
                                     Text {
                                         text: modelData.name
-                                        color: crumbMouse.containsMouse ? "#7DD3FC" : "#CBD5E1"
+                                        color: crumbMouse.containsMouse ? "#0369A1" : "#334155"
                                         font.pixelSize: 13
                                         font.bold: index === root.importBreadcrumbs().length - 1
                                         anchors.verticalCenter: parent.verticalCenter
@@ -686,10 +702,10 @@ Rectangle {
                     Layout.preferredWidth: 170
                     Layout.preferredHeight: 34
                     placeholderText: qsTr("Search...")
-                    color: white
+                    color: ink
                     placeholderTextColor: "#64748B"
                     font.pixelSize: 13
-                    background: Rectangle { radius: 4; color: "#0F172A"; border.color: importSearch.activeFocus ? "#38BDF8" : "#334155" }
+                    background: Rectangle { radius: 4; color: "#F8FAFC"; border.color: importSearch.activeFocus ? "#2D83B2" : "#CBD5E1" }
                     onTextChanged: root.importFilter = text
                     TapHandler {
                         onTapped: if (root.appState) root.appState.openOnScreenKeyboard(
@@ -717,11 +733,11 @@ Rectangle {
 
             // Folder sidebar: one tap to any folder of the imports library.
             Rectangle {
-                Layout.preferredWidth: 190
+                Layout.preferredWidth: 204
                 Layout.fillHeight: true
-                color: "#0F172A"
+                color: "#F8FAFC"
                 radius: 6
-                border.color: "#334155"
+                border.color: "#CBD5E1"
                 clip: true
                 ColumnLayout {
                     anchors.fill: parent
@@ -748,9 +764,9 @@ Rectangle {
                             required property var modelData
                             readonly property bool current: String(root.importCurrentDirectory).replace(/\\/g, "/") === String(modelData.path).replace(/\\/g, "/")
                             width: folderSidebar.width
-                            height: 34
+                            height: 40
                             radius: 4
-                            color: current ? "#0369A1" : (folderMouse.containsMouse ? "#1E3A5F" : "transparent")
+                            color: current ? "#2D83B2" : (folderMouse.containsMouse ? "#F0F9FF" : "transparent")
                             RowLayout {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8
@@ -759,7 +775,7 @@ Rectangle {
                                 Text { text: folderItem.modelData.root ? "🏠" : "📁"; font.pixelSize: 13 }
                                 Text {
                                     text: folderItem.modelData.name
-                                    color: folderItem.current ? "white" : "#CBD5E1"
+                                    color: folderItem.current ? "white" : "#334155"
                                     font.pixelSize: 13
                                     font.bold: folderItem.current
                                     elide: Text.ElideRight
@@ -788,9 +804,9 @@ Rectangle {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: "#0F172A"
+                color: "#F8FAFC"
                 radius: 6
-                border.color: "#334155"
+                border.color: "#CBD5E1"
                 border.width: 1
                 clip: true
 
@@ -808,9 +824,10 @@ Rectangle {
                         id: fileItem
                         required property var modelData
                         width: importFileList.width
-                        height: 44
+                        height: 58
+                        border.color: "#E2E8F0"
                         radius: 4
-                        color: fileItemMouse.containsMouse ? (modelData.directory ? "#334155" : "#1E3A5F") : "#111C33"
+                        color: fileItemMouse.containsMouse ? (modelData.directory ? "#CBD5E1" : "#F0F9FF") : "#FFFFFF"
 
                         MouseArea {
                             id: fileItemMouse
@@ -837,14 +854,17 @@ Rectangle {
                             spacing: 12
 
                             Rectangle {
-                                Layout.preferredWidth: 34
-                                Layout.preferredHeight: 34
+                                Layout.preferredWidth: 52
+                                Layout.preferredHeight: 38
                                 radius: 6
-                                color: fileItem.modelData.directory ? "#0C4A6E" : "#422006"
+                                color: fileItem.modelData.directory ? "#E0F2FE" : "#FEF3C7"
                                 Text {
                                     anchors.centerIn: parent
-                                    text: fileItem.modelData.directory ? "📁" : "📄"
-                                    font.pixelSize: 16
+                                    text: fileItem.modelData.directory ? "📁"
+                                          : String(fileItem.modelData.name).split(".").pop().toUpperCase().slice(0, 6)
+                                    color: "#92400E"
+                                    font.bold: true
+                                    font.pixelSize: fileItem.modelData.directory ? 16 : 11
                                 }
                             }
 
@@ -854,7 +874,7 @@ Rectangle {
                                 spacing: 1
                                 Text {
                                     text: fileItem.modelData.name
-                                    color: fileItem.modelData.directory ? "#7DD3FC" : white
+                                    color: fileItem.modelData.directory ? "#0369A1" : ink
                                     font.pixelSize: 14
                                     font.bold: true
                                     Layout.fillWidth: true
@@ -863,7 +883,7 @@ Rectangle {
                                 Text {
                                     text: (fileItem.modelData.directory ? (fileItem.modelData.count || 0) + qsTr(" files") : root.importSizeText(fileItem.modelData.size))
                                           + "   ·   " + root.importRelativeDate(fileItem.modelData.modified)
-                                    color: "#94A3B8"
+                                    color: "#64748B"
                                     font.pixelSize: 12
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
@@ -893,7 +913,7 @@ Rectangle {
                             }
                             Text {
                                 text: fileItem.modelData.directory ? "›" : "OPEN"
-                                color: fileItem.modelData.directory ? "#7DD3FC" : "#F59E0B"
+                                color: fileItem.modelData.directory ? "#0369A1" : "#B45309"
                                 font.pixelSize: fileItem.modelData.directory ? 22 : 11
                                 font.bold: true
                                 Layout.preferredWidth: 38
@@ -919,7 +939,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: root.importMessage
                 visible: text.length > 0
-                color: root.importMessageError ? "#F87171" : "#4ADE80"
+                color: root.importMessageError ? "#B91C1C" : "#15803D"
                 font.pixelSize: 12
                 elide: Text.ElideRight
             }
@@ -937,14 +957,14 @@ Rectangle {
             property string mode: "mkdir"
             property var entry: null
             onOpened: { importNameField.forceActiveFocus(); importNameField.selectAll() }
-            background: Rectangle { color: "#1E293B"; radius: 8; border.color: "#38BDF8" }
+            background: Rectangle { color: "#FFFFFF"; radius: 8; border.color: "#2D83B2" }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 14
                 spacing: 10
                 Text {
                     text: importNameDialog.mode === "mkdir" ? qsTr("NEW FOLDER") : qsTr("RENAME")
-                    color: white
+                    color: ink
                     font.pixelSize: 15
                     font.bold: true
                 }
@@ -953,9 +973,9 @@ Rectangle {
                     objectName: "cad-import-name-field"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 36
-                    color: white
+                    color: ink
                     font.pixelSize: 14
-                    background: Rectangle { radius: 4; color: "#0F172A"; border.color: "#38BDF8" }
+                    background: Rectangle { radius: 4; color: "#F8FAFC"; border.color: "#2D83B2" }
                     onAccepted: root.commitImportNameDialog()
                     TapHandler {
                         onTapped: if (root.appState) root.appState.openOnScreenKeyboard(
@@ -989,7 +1009,7 @@ Rectangle {
             modal: true
             closePolicy: Popup.CloseOnEscape
             property var entry: null
-            background: Rectangle { color: "#1E293B"; radius: 8; border.color: "#DC2626" }
+            background: Rectangle { color: "#FFFFFF"; radius: 8; border.color: "#DC2626" }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 14
@@ -997,21 +1017,21 @@ Rectangle {
                 Text {
                     text: importDeleteDialog.entry && importDeleteDialog.entry.directory
                           ? qsTr("DELETE FOLDER?") : qsTr("DELETE FILE?")
-                    color: white
+                    color: ink
                     font.pixelSize: 15
                     font.bold: true
                 }
                 Text {
                     Layout.fillWidth: true
                     text: importDeleteDialog.entry ? importDeleteDialog.entry.name : ""
-                    color: "#FCA5A5"
+                    color: "#B91C1C"
                     font.pixelSize: 14
                     elide: Text.ElideMiddle
                 }
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("This cannot be undone.")
-                    color: "#94A3B8"
+                    color: "#64748B"
                     font.pixelSize: 12
                 }
                 Item { Layout.fillHeight: true }
@@ -1042,14 +1062,14 @@ Rectangle {
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
             property var entry: null
             property var targets: []
-            background: Rectangle { color: "#1E293B"; radius: 8; border.color: "#38BDF8" }
+            background: Rectangle { color: "#FFFFFF"; radius: 8; border.color: "#2D83B2" }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 14
                 spacing: 8
                 Text {
                     text: qsTr("MOVE ") + (importMoveDialog.entry ? importMoveDialog.entry.name : "") + qsTr(" TO")
-                    color: white
+                    color: ink
                     font.pixelSize: 15
                     font.bold: true
                     Layout.fillWidth: true
@@ -1066,13 +1086,13 @@ Rectangle {
                         width: ListView.view.width
                         height: 40
                         radius: 4
-                        color: moveMouse.containsMouse ? "#1E3A5F" : "#0F172A"
+                        color: moveMouse.containsMouse ? "#F0F9FF" : "#F8FAFC"
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
                             anchors.leftMargin: 12
                             text: modelData.label
-                            color: "#7DD3FC"
+                            color: "#0369A1"
                             font.pixelSize: 14
                             font.bold: true
                         }
@@ -1170,221 +1190,259 @@ Rectangle {
         }
     }
 
-    GridLayout {
+    ColumnLayout {
         anchors.fill: parent
-        anchors.margins: metrics.standardMargin
-        columns: 1
-        rowSpacing: metrics.cadPanelGap
-        columnSpacing: 0
+        spacing: 0
 
-        // CAD import + part info merged into one compact panel so the bend
-        // sequence table gets the remaining height.
-        PartInfoPanel {
+        HeaderBar {
             Layout.fillWidth: true
-            Layout.preferredHeight: 150
-            Layout.minimumHeight: 150
-            Layout.maximumHeight: 150
+            Layout.preferredHeight: 52
         }
-        BendSequencePanel {
+
+        // Nothing imported yet
+        Rectangle {
+            objectName: "cad-import-empty"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: metrics.cadPanelHeights[2]
-        }
-        GeneratePanel {
-            Layout.fillWidth: true
-            Layout.preferredHeight: metrics.cadPanelHeights[3]
-            Layout.minimumHeight: metrics.cadPanelHeights[3]
-            Layout.maximumHeight: metrics.cadPanelHeights[3]
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // Shared Structural Components
-    // -------------------------------------------------------------------------
-    component ManualHeader: Rectangle {
-        property string title: ""
-        property string subtitle: ""
-        property color base: "#2D83B2"
-        property int titleSize: 15
-        objectName: "header label-title label-subtitle"
-        Layout.fillWidth: true
-        Layout.preferredHeight: 33
-        Layout.minimumHeight: 33
-        Layout.maximumHeight: 33
-        radius: metrics.panelRadius
-        color: base
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            height: metrics.panelRadius
-            color: parent.base
-        }
-
-        RowLayout {
-            anchors.centerIn: parent
-            spacing: 8
-            Text { text: title; color: white; font.pixelSize: titleSize; font.bold: true }
-            Text { text: subtitle; color: "#E2E8F0"; font.pixelSize: 13; font.bold: true; visible: subtitle.length > 0 }
-        }
-    }
-
-    component ManualBody: Rectangle {
-        default property alias content: inner.data
-        property int inset: 7
-        objectName: "body"
-        Layout.fillWidth: true
-        Layout.fillHeight: true
-        color: lightGrey
-        radius: metrics.panelRadius
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: metrics.panelRadius
-            color: lightGrey
-        }
-
-        Item { id: inner; anchors.fill: parent; anchors.margins: inset }
-    }
-
-    // -------------------------------------------------------------------------
-    // 1. CAD IMPORT PANEL
-    // -------------------------------------------------------------------------
-    component CadImportPanel: ColumnLayout {
-        objectName: "panel-set-temp-tonnage-limit"
-        spacing: 0
-        ManualHeader { title: "CAD IMPORT" }
-        ManualBody {
-            inset: 6
-            RowLayout {
-                anchors.fill: parent
-                spacing: 12
-
+            Layout.margins: 10
+            visible: !(root.appState && root.appState.cadImported)
+            radius: 8
+            color: white
+            border.color: tableGrid
+            Column {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 60, 460)
+                spacing: 14
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 68
+                    height: 68
+                    radius: 34
+                    color: "#F0F9FF"
+                    border.color: "#7DD3FC"
+                    Text { anchors.centerIn: parent; text: "\u2B07"; color: "#2D83B2"; font.pixelSize: 28; font.bold: true }
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTr("IMPORT FUSION 360 / SHEET METAL CAD")
+                    color: ink
+                    font.pixelSize: 16
+                    font.bold: true
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    text: root.appState && root.appState.cadStatusMessage
+                          ? root.appState.cadStatusMessage : qsTr("Open a .bend, .bcbend or .json file to build its bend sequence.")
+                    color: root.appState && root.appState.cadHasErrors ? red : "#475569"
+                    font.pixelSize: 13
+                }
                 ActionButton {
-                    objectName: "button-run-manual-stroke cad-import-button buttonLoadFile"
-                    label: "IMPORT FUSION 360"
-                    iconSource: "icons/fa-file-white.svg"
+                    objectName: "cad-import-browse"
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 240
+                    height: 44
+                    label: qsTr("BROWSE CAD FILES")
                     colorValue: teal
-                    Layout.preferredWidth: metrics.cadImportButtonWidth
-                    Layout.minimumWidth: metrics.cadImportButtonWidth
-                    Layout.maximumWidth: metrics.cadImportButtonWidth
-                    Layout.fillHeight: true
                     onClicked: root.openImportPicker()
                 }
+            }
+        }
 
-                Text {
-                    objectName: "label-line2 labelFileName"
-                    text: root.appState && root.appState.cadFileName ? root.appState.cadFileName : "No file imported"
-                    color: root.appState && root.appState.cadFileName ? ink : "#64748B"
-                    font.pixelSize: 13
-                    font.bold: true
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.margins: 10
+            spacing: 8
+            visible: !!(root.appState && root.appState.cadImported)
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 126
+                Layout.maximumHeight: 126
+                spacing: 8
+                SpecCard {
                     Layout.fillWidth: true
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideMiddle
+                    Layout.fillHeight: true
+                }
+                Rectangle {
+                    Layout.preferredWidth: 248
+                    Layout.fillHeight: true
+                    radius: 8
+                    color: "#1E293B"
+                    border.color: "#334155"
+                    clip: true
+                    Panels.CadFlatPatternView {
+                        anchors.fill: parent
+                        mini: true
+                        cadJson: root.appState ? root.appState.cadLoadedJson : null
+                        rows: root.appState ? root.appState.cadBends : []
+                        activeId: root.selectedBend() ? String(root.selectedBend().partialOf || root.selectedBend().id) : ""
+                        metric: root.appState ? root.appState.metricUnits === true : false
+                    }
+                }
+            }
+            BendSequencePanel {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 60
+                Layout.maximumHeight: 60
+                spacing: 8
+                PunchStackCard {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                }
+                ActionButton {
+                    objectName: "button-tonnage-hold cad-generate-button buttonGenerate"
+                    label: root.appState && root.appState.cadUnfoldState === "planning"
+                           ? "PLANNING 3D SEQUENCE..." : "GENERATE BEND PROGRAM"
+                    iconSource: "icons/fa-save.svg"
+                    colorValue: "#15803D"
+                    disabled: !(root.hasRows && root.appState.cadImported && !root.appState.cadHasErrors
+                                && root.appState.cadUnfoldState !== "planning")
+                    Layout.preferredWidth: 238
+                    Layout.fillHeight: true
+                    onClicked: root.appState.cadAction("generate")
                 }
             }
         }
     }
 
     // -------------------------------------------------------------------------
-    // 2. PART INFO PANEL
+    // 1. HEADER
     // -------------------------------------------------------------------------
-    component PartInfoPanel: ColumnLayout {
-        objectName: "panel-manual-stroke-operation"
-        spacing: 0
-        ManualHeader { title: "PART INFO"; base: red; titleSize: 15 }
-        ManualBody {
-            inset: 7
-            GridLayout {
-                anchors.fill: parent
-                columns: 4
-                columnSpacing: 10
-                rowSpacing: 4
+    component HeaderBar: Rectangle {
+        color: "#1E232A"
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            spacing: 10
+            ActionButton {
+                objectName: "button-run-manual-stroke cad-import-button buttonLoadFile"
+                label: qsTr("IMPORT CAD")
+                iconSource: "icons/fa-file-white.svg"
+                colorValue: teal
+                Layout.preferredWidth: 138
+                Layout.preferredHeight: 34
+                onClicked: root.openImportPicker()
+            }
+            Text {
+                text: qsTr("PROGRAM")
+                color: "#94A3B8"
+                font.pixelSize: 11
+                font.bold: true
+            }
+            TextFieldBox {
+                objectName: "cad-program-name-field textProgramName"
+                value: root.appState ? root.appState.cadProgramName : "Program name"
+                Layout.fillWidth: true
+                Layout.maximumWidth: 270
+                Layout.preferredHeight: 34
+                onValueEdited: function(newValue) {
+                    if (root.appState)
+                        root.appState.cadProgramName = newValue
+                }
+            }
+            Item { Layout.fillWidth: true }
+            ActionButton {
+                objectName: "cad-expand-studio"
+                label: "\u25F0  " + qsTr("EXPAND STUDIO (3D / SIM)")
+                colorValue: disabled ? "#334155" : "#2D83B2"
+                disabled: !(root.hasRows && root.appState.cadImported && !root.appState.runActive)
+                Layout.preferredWidth: 220
+                Layout.preferredHeight: 34
+                onClicked: root.appState.cadStudioOpen = true
+            }
+        }
+    }
 
-                ActionButton {
-                    objectName: "button-run-manual-stroke cad-import-button buttonLoadFile"
-                    label: "IMPORT FUSION 360"
-                    iconSource: "icons/fa-file-white.svg"
-                    colorValue: teal
-                    Layout.row: 0; Layout.column: 0; Layout.columnSpan: 2
+    // -------------------------------------------------------------------------
+    // 2. PART SPECIFICATION
+    // -------------------------------------------------------------------------
+    component SpecValue: ColumnLayout {
+        property string label: ""
+        property string value: ""
+        property string detail: ""
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        spacing: 2
+        Text { text: label; color: "#64748B"; font.pixelSize: 11; font.bold: true }
+        Text { text: value; color: ink; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight; Layout.fillWidth: true }
+        Text { text: detail; color: "#475569"; font.family: "Consolas"; font.pixelSize: 11; elide: Text.ElideRight; Layout.fillWidth: true }
+    }
+
+    component SpecCard: Rectangle {
+        readonly property var bend: root.selectedBend()
+        radius: 8
+        color: white
+        border.color: tableGrid
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 6
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                Rectangle {
+                    Layout.preferredWidth: 10
+                    Layout.preferredHeight: 10
+                    radius: 5
+                    color: root.appState && root.appState.cadHasErrors ? "#DC2626"
+                           : root.appState && root.appState.cadUnfoldState === "planning" ? "#F59E0B" : "#15803D"
+                }
+                Text {
+                    objectName: "labelPartName label-line2"
+                    text: root.appState && root.appState.cadPartName ? root.appState.cadPartName : "-"
+                    color: ink
+                    font.pixelSize: 14
+                    font.bold: true
+                    elide: Text.ElideRight
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    onClicked: root.openImportPicker()
                 }
                 Text {
                     objectName: "label-line2 labelFileName"
-                    text: root.appState && root.appState.cadFileName ? root.appState.cadFileName : "No file imported"
-                    color: root.appState && root.appState.cadFileName ? ink : "#64748B"
-                    font.pixelSize: 13
-                    font.bold: true
-                    Layout.row: 0; Layout.column: 2; Layout.columnSpan: 2
-                    Layout.fillWidth: true
-                    verticalAlignment: Text.AlignVCenter
+                    text: root.appState && root.appState.cadFileName ? root.appState.cadFileName : ""
+                    color: "#64748B"
+                    font.pixelSize: 11
                     elide: Text.ElideMiddle
+                    Layout.maximumWidth: 220
                 }
-
-                InfoLabel { label: "Part:"; Layout.row: 1; Layout.column: 0 }
-                ValueLabel {
-                    objectName: "labelPartName label-line2"
-                    value: root.appState && root.appState.cadPartName ? root.appState.cadPartName : "-"
-                    dimmed: !(root.appState && root.appState.cadPartName)
-                    Layout.row: 1
-                    Layout.column: 1
-                    Layout.fillWidth: true
-                }
-
-                InfoLabel { label: "Program:"; Layout.row: 1; Layout.column: 2 }
-                TextFieldBox {
-                    objectName: "cad-program-name-field textProgramName"
-                    value: root.appState ? root.appState.cadProgramName : "Program name"
-                    Layout.row: 1
-                    Layout.column: 3
-                    Layout.fillWidth: true
-                    onValueEdited: function(newValue) {
-                        if (root.appState)
-                            root.appState.cadProgramName = newValue
-                    }
-                }
-
-                InfoLabel { label: "Material:"; Layout.row: 2; Layout.column: 0 }
-                ValueLabel {
-                    objectName: "labelMaterial label-line2"
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                SpecValue {
+                    objectName: "labelMaterial labelThickness"
+                    label: qsTr("MATERIAL")
                     value: root.appState && root.appState.cadMaterial ? root.appState.cadMaterial : "-"
-                    dimmed: !(root.appState && root.appState.cadMaterial)
-                    Layout.row: 2
-                    Layout.column: 1
+                    detail: root.appState && root.appState.cadThickness ? root.appState.cadThickness : "-"
                 }
-
-                InfoLabel { label: "Thickness:"; Layout.row: 2; Layout.column: 2 }
-                ValueLabel {
-                    objectName: "labelThickness label-line2"
-                    value: root.appState && root.appState.cadThickness ? root.appState.cadThickness : "-"
-                    dimmed: !(root.appState && root.appState.cadThickness)
-                    Layout.row: 2
-                    Layout.column: 3
-                }
-
-                InfoLabel { label: "Flat Pattern:"; Layout.row: 3; Layout.column: 0 }
-                ValueLabel {
-                    objectName: "labelFlatPattern label-line2"
+                SpecValue {
+                    objectName: "labelFlatPattern"
+                    label: qsTr("FLAT BLANK")
                     value: root.appState && root.appState.cadFlatPattern ? root.appState.cadFlatPattern : "-"
-                    dimmed: !(root.appState && root.appState.cadFlatPattern)
-                    Layout.row: 3
-                    Layout.column: 1
+                    detail: qsTr("%1 bends").arg(root.appState ? root.appState.cadBendCount : 0)
                 }
-
-                InfoLabel { label: "Status:"; Layout.row: 3; Layout.column: 2 }
-                ValueLabel {
-                    objectName: "labelStatus label-line2"
-                    value: root.appState && root.appState.cadStatusMessage ? root.appState.cadStatusMessage : "No file loaded"
-                    warning: root.appState ? root.appState.cadHasErrors : false
-                    dimmed: !(root.appState && root.appState.cadImported)
-                    Layout.row: 3
-                    Layout.column: 3
+                SpecValue {
+                    label: qsTr("TOOLING")
+                    value: bend ? String(bend.punchName || bend.punch || "-") : "-"
+                    detail: bend ? String(bend.dieName || bend.vdie || "-") : "-"
                 }
+            }
+            Text {
+                objectName: "labelStatus label-line2"
+                Layout.fillWidth: true
+                text: root.appState && root.appState.cadStatusMessage ? root.appState.cadStatusMessage : ""
+                color: root.appState && root.appState.cadHasErrors ? red : "#475569"
+                font.pixelSize: 11
+                font.bold: true
+                elide: Text.ElideRight
             }
         }
     }
@@ -1392,37 +1450,50 @@ Rectangle {
     // -------------------------------------------------------------------------
     // 3. BEND SEQUENCE PANEL (Tactile Drag & Arrange Table)
     // -------------------------------------------------------------------------
-    component BendSequencePanel: ColumnLayout {
+    component BendSequencePanel: Rectangle {
         objectName: "panel-set-temp-tonnage-limit"
-        spacing: 0
-        ManualHeader {
-            title: "BEND SEQUENCE"
-            subtitle: "(" + (root.appState && root.appState.cadBendCount ? root.appState.cadBendCount : 0) + " bends)"
-
-            SequenceButton {
-                objectName: "cad-geometry-view-button"
-                anchors.right: parent.right
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                height: 26
-                width: 120
-                label: "VIEW FLAT / 3D"
-                enabledValue: !!(root.appState && root.appState.cadLoadedJson
-                                 && (root.appState.cadLoadedJson.flatPattern
-                                     || root.appState.cadLoadedJson.sheetMetalGraph))
-                base: "#0D9488"
-                onClicked: cadGeometryModal.open()
-            }
-        }
-        ManualBody {
+        radius: 8
+        color: white
+        border.color: tableGrid
             ColumnLayout {
                 anchors.fill: parent
-                spacing: 4
+                anchors.margins: 8
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        text: "BEND SEQUENCE (" + (root.appState && root.appState.cadBendCount ? root.appState.cadBendCount : 0) + ")"
+                        color: ink
+                        font.pixelSize: 13
+                        font.bold: true
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.draggedBendIndex >= 0 && root.draggedBend()
+                              ? ("MOVING BEND " + String(root.draggedBend().id) + " → STEP " + String(root.draggedBendTargetIndex + 1))
+                              : root.selectedBendIndex >= 0 ? ("STEP " + String(root.selectedBendIndex + 1) + " SELECTED") : "SELECT A STEP"
+                        color: root.draggedBendIndex >= 0 ? "#0284C7" : (root.selectedBendIndex >= 0 ? teal : "#64748B")
+                        font.pixelSize: 11
+                        font.bold: true
+                    }
+                    SequenceButton {
+                        objectName: "cad-geometry-view-button"
+                        Layout.preferredWidth: 120
+                        label: "VIEW FLAT / 3D"
+                        enabledValue: !!(root.appState && root.appState.cadLoadedJson
+                                         && (root.appState.cadLoadedJson.flatPattern
+                                             || root.appState.cadLoadedJson.sheetMetalGraph))
+                        base: teal
+                        onClicked: cadGeometryModal.open()
+                    }
+                }
 
                 // Top sequence control bar
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 28
+                    Layout.preferredHeight: 34
                     spacing: 6
 
                     SequenceButton {
@@ -1471,21 +1542,12 @@ Rectangle {
                         enabledValue: !!(root.appState && root.appState.cadUnfoldPlannerAvailable
                                          && root.appState.cadUnfoldFileUrl.length > 0 && !planning)
                         Layout.preferredWidth: 135
-                        base: "#7C3AED"
+                        base: "#2D83B2"
                         onClicked: root.appState.rerunCadUnfoldPlan()
                     }
 
 
                     Item { Layout.fillWidth: true }
-
-                    Text {
-                        text: root.draggedBendIndex >= 0 && root.draggedBend()
-                              ? ("MOVING BEND " + String(root.draggedBend().id) + " → STEP " + String(root.draggedBendTargetIndex + 1))
-                              : root.selectedBendIndex >= 0 ? ("STEP " + String(root.selectedBendIndex + 1) + " SELECTED") : "SELECT A STEP"
-                        color: root.draggedBendIndex >= 0 ? "#0284C7" : (root.selectedBendIndex >= 0 ? teal : "#64748B")
-                        font.pixelSize: 11
-                        font.bold: true
-                    }
                 }
 
                 // Table Container
@@ -1541,7 +1603,7 @@ Rectangle {
                                     z: 50
                                     x: 2
                                     width: bendsColumn.width - 4
-                                    height: 31
+                                    height: root.rowHeight
                                     y: Math.max(0, Math.min(bendsColumn.height - height, root.dragGhostY - height / 2))
                                     radius: 3
                                     color: "#E0F2FE"
@@ -1572,7 +1634,7 @@ Rectangle {
                                             id: bendRow
                                             objectName: "cad-bend-row-" + String(index)
                                             width: bendsColumn.width
-                                            height: 31 + bendRow.toolChangeHeight
+                                            height: root.rowHeight + bendRow.toolChangeHeight
                                             required property int index
                                             required property var modelData
                                             readonly property var bend: modelData
@@ -1672,7 +1734,7 @@ Rectangle {
                                                     onDragMoved: function(globalY) {
                                                         if (!root.appState || !root.appState.cadBends || root.appState.cadBends.length === 0) return
                                                         var posInTable = tableFlickable.contentItem.mapFromGlobal(0, globalY)
-                                                        var rowH = 31
+                                                        var rowH = root.rowHeight
                                                         root.dragGhostY = posInTable.y
                                                         var targetIdx = Math.max(0, Math.min(root.appState.cadBends.length - 1, Math.floor(posInTable.y / rowH)))
                                                         // Rows can be taller when a TOOL CHANGE strip precedes them.
@@ -1761,203 +1823,11 @@ Rectangle {
                     }
                 }
 
-                // Visual punch stack for the selected bend: proportional
-                // segment blocks with widths, overlaid by the required bend
-                // length so coverage and tool reuse are visible at a glance.
-                Rectangle {
-                    id: punchStackPanel
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 58
-                    color: "#F8FAFC"
-                    border.color: tableGrid
-                    radius: metrics.smallRadius
-                    readonly property var bend: root.selectedBend()
-                    readonly property var widths: bend && bend.punchSegmentWidths ? bend.punchSegmentWidths : []
-                    readonly property real total: {
-                        var t = 0
-                        for (var i = 0; i < widths.length; i++) t += Number(widths[i]) || 0
-                        return t
-                    }
-                    readonly property real required: bend ? (Number(bend.width) || 0) : 0
-                    readonly property real stationOffset: bend ? (Number(bend.toolingStationOffsetIn) || 0) : 0
-    // Material centre on the bed (planner coverage); see ToolBarView.
-    readonly property real bendCenter: bend && bend.toolingBendCenterIn !== null && bend.toolingBendCenterIn !== undefined
-        && isFinite(Number(bend.toolingBendCenterIn)) ? Number(bend.toolingBendCenterIn) : -stationOffset
-                    // Every installed punch (active stack + side-by-side stations),
-                    // table-absolute and mirrored to the operator view like the
-                    // RUN STACK strip / LIVE 3D. Sorted left->right.
-                    readonly property var pieces: {
-                        var out = []
-                        if (!bend) return out
-                        var start = Number(bend.punchSegmentStartIn)
-                        var x = (isFinite(start) ? start : -total / 2) + stationOffset
-                        for (var i = 0; i < widths.length; i++) {
-                            var w = Number(widths[i]) || 0
-                            out.push({ x: -(x + w), w: w, active: true }); x += w
-                        }
-                        var co = bend.toolingCoStations || []
-                        for (var c = 0; c < co.length; c++) {
-                            var cw = co[c].punchWidths || []
-                            var cx = Number(co[c].punchStartIn) + stationOffset
-                            for (var k = 0; isFinite(cx) && k < cw.length; k++) {
-                                var wk = Number(cw[k]) || 0
-                                out.push({ x: -(cx + wk), w: wk, active: false }); cx += wk
-                            }
-                        }
-                        out.sort(function(a, b) { return a.x - b.x })
-                        return out
-                    }
-                    readonly property var gaps: {
-                        var g = []
-                        for (var i = 1; i < pieces.length; i++) {
-                            var end = pieces[i - 1].x + pieces[i - 1].w
-                            var d = pieces[i].x - end
-                            if (d > 0.01)
-                                g.push({ x: end, w: d })
-                        }
-                        return g
-                    }
-                    readonly property real lo: {
-                        var v = bendCenter - required / 2
-                        for (var i = 0; i < pieces.length; i++) v = Math.min(v, pieces[i].x)
-                        return v
-                    }
-                    readonly property real hi: {
-                        var v = bendCenter + required / 2
-                        for (var i = 0; i < pieces.length; i++) v = Math.max(v, pieces[i].x + pieces[i].w)
-                        return v
-                    }
-                    readonly property real span: Math.max(hi - lo, 1e-6)
-                    readonly property int pieceCount: pieces.length
-                    readonly property int sharedCount: {
-                        if (!bend || !root.appState || !root.appState.cadBends) return 0
-                        var n = 0, list = root.appState.cadBends
-                        for (var i = 0; i < list.length; i++)
-                            if (Number(list[i].toolingPhaseIndex || 0) === Number(bend.toolingPhaseIndex || 0)) n++
-                        return n
-                    }
-
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 6
-                        spacing: 10
-
-                        Column {
-                            Layout.preferredWidth: 120
-                            spacing: 2
-                            Text {
-                                text: punchStackPanel.bend ? ("PUNCH STACK S" + (Math.round(Number(punchStackPanel.bend.toolingPhaseIndex) || 0) + 1)) : "PUNCH STACK"
-                                color: ink; font.pixelSize: 11; font.bold: true
-                            }
-                            Text {
-                                text: punchStackPanel.widths.length
-                                      ? punchStackPanel.total.toFixed(2) + " in · " + punchStackPanel.pieceCount + " pcs"
-                                        + (punchStackPanel.gaps.length ? " · " + punchStackPanel.gaps.length + " gap" + (punchStackPanel.gaps.length > 1 ? "s" : "") : "")
-                                      : "No stack assigned"
-                                color: "#475569"; font.pixelSize: 11
-                            }
-                            Text {
-                                text: punchStackPanel.bend && punchStackPanel.bend.punchInventoryShortage
-                                      ? "INVENTORY SHORT"
-                                      : (punchStackPanel.sharedCount > 0 ? "Shared by " + punchStackPanel.sharedCount + " bends" : "")
-                                color: punchStackPanel.bend && punchStackPanel.bend.punchInventoryShortage ? red : teal
-                                font.pixelSize: 11; font.bold: true
-                            }
-                        }
-
-                        Item {
-                            id: stackTrack
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            readonly property real pxPerIn: width / punchStackPanel.span
-
-                            // Required bend length (amber outline) centered on the stack.
-                            Rectangle {
-                                visible: punchStackPanel.required > 0
-                                width: punchStackPanel.required * stackTrack.pxPerIn
-                                x: (punchStackPanel.bendCenter - punchStackPanel.required / 2 - punchStackPanel.lo) * stackTrack.pxPerIn
-                                y: 2; height: 30
-                                color: "transparent"
-                                border.color: "#F59E0B"; border.width: 2; radius: 4
-                                z: 2
-                            }
-                            // Gaps between installed punches: hatched slot + distance.
-                            Repeater {
-                                model: punchStackPanel.gaps
-                                Item {
-                                    required property var modelData
-                                    x: (modelData.x - punchStackPanel.lo) * stackTrack.pxPerIn
-                                    y: 5
-                                    width: modelData.w * stackTrack.pxPerIn
-                                    height: 24
-                                    z: 3
-                                    Rectangle {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: parent.width; height: 1
-                                        color: "#DC2626"
-                                    }
-                                    Rectangle {
-                                        anchors.centerIn: parent
-                                        height: 16; radius: 3
-                                        width: gapLabel.implicitWidth + 8
-                                        color: "#FEF2F2"; border.color: "#DC2626"; border.width: 1
-                                        Text {
-                                            id: gapLabel
-                                            anchors.centerIn: parent
-                                            text: "GAP " + Units.len(Math.round(modelData.w * 1000) / 1000, root.appState ? root.appState.metricUnits === true : false, 3)
-                                            color: "#B91C1C"; font.pixelSize: 11; font.bold: true
-                                        }
-                                    }
-                                }
-                            }
-                            Repeater {
-                                    model: punchStackPanel.pieces
-                                    Rectangle {
-                                        required property var modelData
-                                        x: (modelData.x - punchStackPanel.lo) * stackTrack.pxPerIn
-                                        y: 5
-                                        opacity: modelData.active ? 1 : 0.6
-                                        width: Math.max(2, Number(modelData.w) * stackTrack.pxPerIn)
-                                        height: 24
-                                        radius: 2
-                                        gradient: Gradient {
-                                            GradientStop { position: 0; color: "#475569" }
-                                            GradientStop { position: 1; color: "#1E293B" }
-                                        }
-                                        border.color: "#F8FAFC"; border.width: 1
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            height: 16; radius: 8
-                                            width: Math.max(16, widthLabel.implicitWidth + 8)
-                                            z: 3
-                                            color: "white"; border.color: "#0F172A"; border.width: 1
-                                            Text {
-                                                id: widthLabel
-                                                anchors.centerIn: parent
-                                                text: String(Math.round(Number(modelData.w) * 100) / 100)
-                                                color: "#0F172A"; font.pixelSize: 11; font.bold: true
-                                            }
-                                        }
-                                    }
-                            }
-                            Text {
-                                anchors.bottom: parent.bottom
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                visible: punchStackPanel.required > 0
-                                text: "Bend " + Units.len(punchStackPanel.required, root.appState ? root.appState.metricUnits === true : false, 3)
-                                      + (punchStackPanel.total + 1e-3 < punchStackPanel.required ? "  ·  NOT COVERED" : "")
-                                color: punchStackPanel.total + 1e-3 < punchStackPanel.required ? red : "#B45309"
-                                font.pixelSize: 11; font.bold: true
-                            }
-                        }
-                    }
-                }
-
                 // Bottom Inspector & Backgauge R adjustment
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 38
-                    color: "#ECECEC"
+                    color: "#F8FAFC"
                     border.color: tableGrid
                     radius: metrics.smallRadius
 
@@ -2023,28 +1893,53 @@ Rectangle {
                     }
                 }
             }
-        }
     }
 
     // -------------------------------------------------------------------------
-    // 4. GENERATE PANEL
+    // 4. PUNCH STACK
     // -------------------------------------------------------------------------
-    component GeneratePanel: ColumnLayout {
-        spacing: 0
-        ActionButton {
-            objectName: "button-tonnage-hold cad-generate-button buttonGenerate"
-            label: root.appState && root.appState.cadUnfoldState === "planning"
-                   ? "PLANNING 3D SEQUENCE..." : "GENERATE BEND PROGRAM"
-            iconSource: "icons/fa-save.svg"
-            colorValue: cadWarning
-            textColor: "#1F1F1F"
-            disabled: !(root.appState && root.appState.cadImported && root.appState.cadBends && root.appState.cadBends.length > 0 && !root.appState.cadHasErrors
-                        && root.appState.cadUnfoldState !== "planning")
-            Layout.leftMargin: 6
-            Layout.rightMargin: 6
-            Layout.fillWidth: true
-            Layout.preferredHeight: 38
-            onClicked: if (root.appState) root.appState.cadAction("generate")
+    component PunchStackCard: Rectangle {
+        id: stackCard
+        readonly property var bend: root.selectedBend()
+        readonly property bool shortage: !!bend && bend.punchInventoryShortage === true
+        readonly property int phase: bend ? Math.round(Number(bend.toolingPhaseIndex) || 0) : 0
+        readonly property int sharedCount: !bend || !root.hasRows ? 0 : root.appState.cadBends.filter(function(row) {
+            return Math.round(Number(row.toolingPhaseIndex) || 0) === stackCard.phase
+        }).length
+        radius: 8
+        color: white
+        border.color: shortage ? "#DC2626" : tableGrid
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            spacing: 10
+            Column {
+                Layout.preferredWidth: 130
+                spacing: 2
+                Text {
+                    text: "PUNCH STACK" + (stackCard.bend ? " S" + (stackCard.phase + 1) : "")
+                    color: ink; font.pixelSize: 11; font.bold: true
+                }
+                Text {
+                    text: stackBar.stack.pieces.length
+                          ? stackBar.stack.pieces.length + " pcs" + (stackBar.stack.gaps.length ? " · " + stackBar.stack.gaps.length + " gaps" : "")
+                          : "No stack assigned"
+                    color: "#475569"; font.pixelSize: 11
+                }
+                Text {
+                    text: stackCard.shortage ? "INVENTORY SHORT"
+                          : stackCard.sharedCount > 0 ? "Shared by " + stackCard.sharedCount + " bends" : ""
+                    color: stackCard.shortage ? red : teal
+                    font.pixelSize: 11; font.bold: true
+                }
+            }
+            Panels.CadToolStackBar {
+                id: stackBar
+                Layout.fillWidth: true
+                bend: stackCard.bend
+                metric: root.appState ? root.appState.metricUnits === true : false
+            }
         }
     }
 
@@ -2096,39 +1991,12 @@ Rectangle {
         }
     }
 
-    component InfoLabel: Text {
-        property string label: ""
-        text: label
-        color: ink
-        font.pixelSize: 13
-        font.bold: true
-        Layout.preferredWidth: metrics.cadPartLabelWidth
-        verticalAlignment: Text.AlignVCenter
-    }
-
-    component ValueLabel: Text {
-        property string value: ""
-        property bool warning: false
-        property bool dimmed: false
-        text: value
-        color: warning ? red : (dimmed ? "#64748B" : ink)
-        font.pixelSize: 13
-        font.bold: true
-        Layout.preferredWidth: metrics.cadPartValueWidth
-        Layout.fillWidth: true
-        elide: Text.ElideRight
-        verticalAlignment: Text.AlignVCenter
-    }
-
     component TextFieldBox: Rectangle {
         property string value: ""
         signal valueEdited(string newValue)
-        Layout.preferredWidth: metrics.cadPartValueWidth
-        Layout.fillWidth: true
-        Layout.preferredHeight: metrics.cadProgramFieldHeight
-        radius: metrics.smallRadius
-        color: white
-        border.color: programNameInput.activeFocus ? teal : tableGrid
+        radius: 6
+        color: "#14181F"
+        border.color: programNameInput.activeFocus ? "#38BDF8" : "#334155"
         border.width: programNameInput.activeFocus ? 2 : 1
 
         TextInput {
@@ -2139,8 +2007,9 @@ Rectangle {
             anchors.rightMargin: 8
             verticalAlignment: TextInput.AlignVCenter
             text: parent.value
-            color: ink
-            font.pixelSize: 13
+            color: "#F8FAFC"
+            font.family: "Consolas"
+            font.pixelSize: 12
             font.bold: true
             selectByMouse: true
             clip: true
@@ -2268,8 +2137,8 @@ Rectangle {
         property bool enabledValue: true
         property color base: charcoal
         Layout.preferredWidth: 78
-        Layout.preferredHeight: 28
-        radius: metrics.smallRadius
+        Layout.preferredHeight: 34
+        radius: 6
         color: seqMouse.containsMouse && enabledValue ? Qt.darker(base, 1.15) : base
         opacity: enabledValue ? 1 : 0.45
 
