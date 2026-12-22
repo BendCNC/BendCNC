@@ -2138,9 +2138,6 @@ Rectangle {
 
                     Canvas {
                         id: profileCanvas
-                        readonly property real hiDpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                        canvasSize: Qt.size(Math.max(1, Math.ceil(width * hiDpr)), Math.max(1, Math.ceil(height * hiDpr)))
-                        onHiDprChanged: requestPaint()
                         anchors.fill: parent
                         property var fModel: wizard.flanges
                         property var bModel: wizard.bends
@@ -2312,7 +2309,6 @@ Rectangle {
                         onPaint: {
                             var ctx = getContext("2d")
                             ctx.reset()
-                            ctx.scale(hiDpr, hiDpr)
                             ctx.fillStyle = "#14181F"
                             ctx.fillRect(0, 0, width, height)
 
@@ -3051,9 +3047,6 @@ Rectangle {
                     // Integrated 3D Tag Overlay (STENCIL / EDGE / HYBRID — CLASSIC uses LiveScene3D's built-in badges)
                     Canvas {
                         id: integratedTagsCanvas
-                        readonly property real hiDpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                        canvasSize: Qt.size(Math.max(1, Math.ceil(width * hiDpr)), Math.max(1, Math.ceil(height * hiDpr)))
-                        onHiDprChanged: requestPaint()
                         anchors.fill: parent
                         z: 6
                         visible: wizard.currentStep === 2 && wizard.wizardTagsVisible
@@ -3073,7 +3066,6 @@ Rectangle {
                         onPaint: {
                             var ctx = getContext("2d")
                             ctx.reset()
-                            ctx.scale(hiDpr, hiDpr)
                             var live = wizardLive3DLoader.item
                             var pg = wizard.livePartGeomRef
                             if (!live || !pg || !pg.bendAnchors || live.transitioning) return

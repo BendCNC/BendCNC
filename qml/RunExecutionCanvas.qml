@@ -19951,10 +19951,6 @@ Rectangle {
             ? Canvas.Threaded : Canvas.Immediate
         // Canvas.Immediate is the Qt default and is measurably faster on the
         // target Panfrost renderer. Keep Threaded as a diagnostic fallback.
-        // HiDPI backing store (PC with Windows scaling); 1:1 on the press (dpr 1).
-        readonly property real hiDpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-        canvasSize: Qt.size(Math.max(1, Math.ceil(width * hiDpr)), Math.max(1, Math.ceil(height * hiDpr)))
-        onHiDprChanged: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         onPainted: {
@@ -19967,7 +19963,6 @@ Rectangle {
                 runFrameTiming.beginStage("canvas-paint")
             var paintStarted = Date.now()
             var ctx = getContext("2d")
-            ctx.setTransform(hiDpr, 0, 0, hiDpr, 0, 0)
             ctx.clearRect(0, 0, width, height)
             var data = runCanvasRoot.sceneData
             if (data.ready && runCanvasRoot.sceneMode === "PLACEMENT")
