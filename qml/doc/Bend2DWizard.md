@@ -6,7 +6,7 @@ Production port of the designer `v11-gemini-precision` wizard.
 - CREATE BEND (`qml/views/panels/V7CreateBendLeftView.qml`) shows a **2D WIZARD** button
   (`show2DWizardButton: true`, set by `qml/CreateBendV7View.qml`). It emits
   `open2DWizardRequested()`, which sets `AppState.bend2DWizardOpen = true`.
-- `main.qml` hosts `views/panels/V11Delem2DWizard.qml` in `bend2DWizardFrame`: a rounded (radius 7, MultiEffect mask)
+- `main.qml` hosts `views/panels/V11Delem2DWizard.qml` in `bend2DWizardFrame`: a rounded (radius 7)
   overlay anchored to the left column that animates its width 864 ? left+right (260 ms OutCubic) on open and back
   on close, with an opacity fade. The wizard keeps its full size while the frame reveals it.
 - On PC the desktop shortcut launches with `--offline-validation` (offline simulation, no MACHINE CONNECTION FAILED).
@@ -37,7 +37,7 @@ Production port of the designer `v11-gemini-precision` wizard.
   - wizard compilation
   - program generation (bends, preview JSON and final positions)
 
-- Sharpness: the offscreen layer/MultiEffect mask is enabled only during the open/close animation; at rest the wizard renders directly (sharp NativeRendering text) and four Canvas corner caps keep the rounded corners.
+- Opening on the press: the page is loaded and drawn almost transparent for 3 frames, then the frame animates a still picture of it (`layer.live: false`), without a mask. At rest it renders directly (sharp NativeRendering text). Four Canvas corner caps give the rounded corners. Each animation logs `PANEL-ANIM open|close frames N`.
 
 - Text sharpness: Canvas `fillText` is grayscale-AA raster and looks soft under Windows scaling. The profile canvas (step 1) and the 3D tag canvas (step 2) draw only shapes/pills; their label text is collected into `textLabels` and rendered by a child `Repeater` of QML `Text` (NativeRendering; rotated stencil tags use QtRendering with outline). Do not set `canvasSize` for HiDPI: it is a logical size and shrinks the drawing (reverted `bcb7110`).
 

@@ -17,6 +17,8 @@ replaced by the real import, planner and tooling catalog in `AppState`.
   (green), with KEEP when that tool does not change. Amber means segments only, red means a new punch or die.
   `Geometry.toolingRow()` compares the real stacks, in operator view; `AppState.toolChangeBeforeBend` decides
   whether there is a change. A click selects the step and opens the stack.
+- In both sizes a bend is reordered by dragging the grip in its top-left corner (`DragGrip`). Dragging anywhere
+  else on the card scrolls the list, and a tap selects the bend.
 - The import picker keeps its production functions (folders, samples, USB, search, sorting, new folder).
 - The selected step is shared with the studio through `AppState.cadSelectedBendIndex`.
 

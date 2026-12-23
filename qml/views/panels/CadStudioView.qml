@@ -284,6 +284,47 @@ Rectangle {
         appState.cadAction("generate")
     }
 
+    // Only this corner reorders a bend; the rest of the card scrolls the list.
+    component DragGrip: MouseArea {
+        id: grip
+        property int rowIndex: -1
+        property Item column: null
+        property real pressY: 0
+        property bool startedDrag: false
+        width: 44
+        preventStealing: true
+        cursorShape: startedDrag ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        Rectangle {
+            x: 3; y: 3
+            width: 20; height: parent.height - 6
+            radius: 4
+            color: grip.pressed ? "#BAE6FD" : "#E2E8F0"
+        }
+        onPressed: function(mouse) {
+            pressY = mouse.y
+            startedDrag = false
+            studio.selectStep(rowIndex)
+        }
+        onPositionChanged: function(mouse) {
+            if (!pressed) return
+            if (!startedDrag && Math.abs(mouse.y - pressY) > 6) {
+                startedDrag = true
+                studio.dragFrom = rowIndex
+            }
+            if (startedDrag)
+                studio.dragTo = studio.slotAt(column, mapToItem(column, mouse.x, mouse.y).y)
+        }
+        onReleased: {
+            if (startedDrag) studio.finishDrag()
+            startedDrag = false
+        }
+        onCanceled: {
+            startedDrag = false
+            studio.dragFrom = -1
+            studio.dragTo = -1
+        }
+    }
+
     component LabelLayer: Item {
         id: layer
         property var labels: []
@@ -1053,6 +1094,7 @@ Rectangle {
                         // Clean Scrollable Bend Cards (aligned to column headers + smooth drag-to-reorder)
                         Flickable {
                             id: compactSeqFlick
+                            objectName: "cad-bend-list"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             contentWidth: width
@@ -1134,36 +1176,13 @@ Rectangle {
 
                                         MouseArea {
                                             anchors.fill: parent
-                                            preventStealing: true
-                                            property real pressY: 0
-                                            property bool startedDrag: false
-                                            cursorShape: startedDrag ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                            onPressed: function(mouse) {
-                                                pressY = mouse.y
-                                                startedDrag = false
-                                                studio.selectStep(cRow.index)
-                                            }
-                                            onPositionChanged: function(mouse) {
-                                                if (!pressed) return
-                                                if (!startedDrag && Math.abs(mouse.y - pressY) > 6) {
-                                                    startedDrag = true
-                                                    studio.dragFrom = cRow.index
-                                                    studio.dragTo = cRow.index
-                                                }
-                                                if (startedDrag) {
-                                                    var ptInCol = mapToItem(compactSeqCol, mouse.x, mouse.y)
-                                                    studio.dragTo = studio.slotAt(compactSeqCol, ptInCol.y)
-                                                }
-                                            }
-                                            onReleased: {
-                                                if (startedDrag) studio.finishDrag()
-                                                startedDrag = false
-                                            }
-                                            onCanceled: {
-                                                startedDrag = false
-                                                studio.dragFrom = -1
-                                                studio.dragTo = -1
-                                            }
+                                            onClicked: studio.selectStep(cRow.index)
+                                        }
+                                        DragGrip {
+                                            objectName: "cad-bend-grip-" + cRow.index
+                                            height: parent.height
+                                            rowIndex: cRow.index
+                                            column: compactSeqCol
                                         }
 
                                         RowLayout {
@@ -2593,6 +2612,7 @@ Rectangle {
 
                         Flickable {
                             id: rightSeqFlick
+                            objectName: "cad-studio-list"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             contentWidth: width
@@ -2670,36 +2690,13 @@ Rectangle {
 
                                         MouseArea {
                                             anchors.fill: parent
-                                            preventStealing: true
-                                            property real pressY: 0
-                                            property bool startedDrag: false
-                                            cursorShape: startedDrag ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                            onPressed: function(mouse) {
-                                                pressY = mouse.y
-                                                startedDrag = false
-                                                studio.selectStep(rCard.index)
-                                            }
-                                            onPositionChanged: function(mouse) {
-                                                if (!pressed) return
-                                                if (!startedDrag && Math.abs(mouse.y - pressY) > 6) {
-                                                    startedDrag = true
-                                                    studio.dragFrom = rCard.index
-                                                    studio.dragTo = rCard.index
-                                                }
-                                                if (startedDrag) {
-                                                    var ptInCol = mapToItem(rightSeqCol, mouse.x, mouse.y)
-                                                    studio.dragTo = studio.slotAt(rightSeqCol, ptInCol.y)
-                                                }
-                                            }
-                                            onReleased: {
-                                                if (startedDrag) studio.finishDrag()
-                                                startedDrag = false
-                                            }
-                                            onCanceled: {
-                                                startedDrag = false
-                                                studio.dragFrom = -1
-                                                studio.dragTo = -1
-                                            }
+                                            onClicked: studio.selectStep(rCard.index)
+                                        }
+                                        DragGrip {
+                                            objectName: "cad-studio-grip-" + rCard.index
+                                            height: 36
+                                            rowIndex: rCard.index
+                                            column: rightSeqCol
                                         }
 
                                         ColumnLayout {

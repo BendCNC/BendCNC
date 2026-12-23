@@ -82,7 +82,7 @@ Item {
         function test_dragHandleReordersRealRows() {
             const first = findChild(studio, "cad-studio-step-0")
             verify(first)
-            const y = first.height / 2
+            const y = 15   // the grip is the top-left corner
             mousePress(first, 20, y)
             mouseMove(first, 20, y + 20)   // the drag starts after 6 px
             mouseMove(first, 20, y + 2 * (first.height + 6))
@@ -92,6 +92,46 @@ Item {
             compare(ids(), "BCA")
             compare(studio.dragFrom, -1)
             compare(studio.step, 2)
+        }
+
+        function test_touchOnTheCardScrollsAndKeepsTheOrder_data() {
+            return [{ tag: "compact", view: compact, list: "cad-bend-list", card: "cad-bend-row-3" },
+                    { tag: "studio", view: studio, list: "cad-studio-list", card: "cad-studio-step-3" }]
+        }
+        function test_touchOnTheCardScrollsAndKeepsTheOrder(data) {
+            const names = "ABCDEFGHIJKLMNOP".split("")
+            state.cadLoadedJson = { bends: names.map(function(id, i) { return { id: id, sequence: i + 1 } }) }
+            state.cadBends = names.map(function(id, i) { return row(id, i + 1) })
+            compact.z = data.view === compact ? 1 : 0
+            wait(50)
+            const list = findChild(data.view, data.list)
+            const card = findChild(data.view, data.card)
+            verify(list.contentHeight > list.height)
+            const start = card.mapToItem(root, card.width / 2, 15)
+            const touch = touchEvent(root)
+            touch.press(0, root, start.x, start.y).commit()
+            for (let i = 1; i <= 8; ++i) {
+                wait(16)
+                touch.move(0, root, start.x, start.y - i * 12).commit()
+            }
+            compare(studio.dragFrom, -1)
+            verify(list.contentY > 20, "contentY " + list.contentY)
+            touch.release(0, root, start.x, start.y - 96).commit()
+            compare(ids(), names.join(""))
+            compact.z = 0
+        }
+
+        function test_touchOnTheGripReordersCompactRows() {
+            compact.z = 1
+            const grip = findChild(compact, "cad-bend-grip-0")
+            const start = grip.mapToItem(root, 20, 20)
+            const touch = touchEvent(root)
+            touch.press(0, root, start.x, start.y).commit()
+            for (let i = 1; i <= 6; ++i)
+                touch.move(0, root, start.x, start.y + i * 18).commit()
+            touch.release(0, root, start.x, start.y + 108).commit()
+            compare(ids(), "BCA")
+            compact.z = 0
         }
 
         function test_generateIsBlockedByErrorsAndPlanning() {

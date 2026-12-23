@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
-import QtQuick.Effects
 
 ApplicationWindow {
     id: window
@@ -1147,17 +1146,68 @@ ApplicationWindow {
                     readonly property bool wizardOpen: appState.bend2DWizardOpen
                     readonly property bool studioOpen: appState.cadStudioOpen
                     readonly property bool open: wizardOpen || studioOpen
-                    // Keeps the page loaded while the frame closes.
                     property bool studioPage: false
-                    onWizardOpenChanged: if (wizardOpen) studioPage = false
-                    onStudioOpenChanged: if (studioOpen) studioPage = true
+                    property bool pageActive: false   // stays loaded while the frame closes
+                    // Creating a page can take longer on the press than the whole animation. It is
+                    // loaded and drawn (almost transparent) first, then the frame moves a still picture.
+                    property bool priming: false
+                    property bool expanded: false
+                    property bool animate: false
+                    readonly property bool moving: visible && !priming
+                                                   && (!expanded || width < expandedWidth - 0.5 || opacity < 0.99)
+                    function show(studio) {
+                        var wasVisible = visible
+                        studioPage = studio
+                        pageActive = true
+                        if (wasVisible) {
+                            animate = true
+                            expanded = true
+                            priming = false
+                        }
+                    }
+                    function pageLoaded() {
+                        if (visible) return
+                        animate = false
+                        priming = true
+                    }
+                    onWizardOpenChanged: if (wizardOpen) show(false)
+                    onStudioOpenChanged: if (studioOpen) show(true)
+                    onOpenChanged: {
+                        if (open) return
+                        animate = true
+                        expanded = false
+                        priming = false
+                        if (!visible) pageActive = false
+                    }
+                    onVisibleChanged: if (!visible && !open) pageActive = false
+                    FrameAnimation {
+                        running: bend2DWizardFrame.priming || bend2DWizardFrame.moving
+                        property int movedFrames: 0
+                        property int primedFrames: 0
+                        onTriggered: {
+                            if (!bend2DWizardFrame.priming) {
+                                ++movedFrames
+                            } else if (++primedFrames >= 3) {
+                                movedFrames = 0
+                                bend2DWizardFrame.animate = true
+                                bend2DWizardFrame.expanded = true
+                                bend2DWizardFrame.priming = false
+                            }
+                        }
+                        onRunningChanged: {
+                            if (!running && movedFrames > 0)
+                                console.info("PANEL-ANIM", bend2DWizardFrame.expanded ? "open" : "close", "frames", movedFrames)
+                            movedFrames = 0
+                            primedFrames = 0
+                        }
+                    }
                     readonly property real collapsedWidth: columnLeftHost.width
                     readonly property real expandedWidth: columnRightHost.x + columnRightHost.width - columnLeftHost.x
                     x: columnLeftHost.parent.x + columnLeftHost.x
                     y: columnLeftHost.parent.y + columnLeftHost.y
                     height: columnLeftHost.height
-                    width: open ? expandedWidth : collapsedWidth
-                    opacity: open ? 1 : 0
+                    width: expanded ? expandedWidth : collapsedWidth
+                    opacity: expanded ? 1 : (priming ? 0.02 : 0)
                     visible: opacity > 0.01
                     radius: 7
                     color: "#E5E7EB"
@@ -1165,18 +1215,8 @@ ApplicationWindow {
                     border.width: 1
                     clip: true
                     z: 50
-                    // Offscreen layer (rounded mask) only while animating; at rest the
-                    // wizard renders directly so NativeRendering text stays sharp.
-                    layer.enabled: visible && (width < expandedWidth - 0.5 || opacity < 0.99)
-                    layer.smooth: true
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
-                        maskSource: bend2DWizardMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1.0
-                    }
-                    Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                    Behavior on opacity { NumberAnimation { duration: 180 } }
+                    Behavior on width { enabled: bend2DWizardFrame.animate; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    Behavior on opacity { enabled: bend2DWizardFrame.animate; NumberAnimation { duration: 180 } }
                     MouseArea { anchors.fill: parent }  // block clicks to panels underneath
 
                 // Views keep their own copy of the library; reload the open one.
@@ -1204,11 +1244,15 @@ ApplicationWindow {
                     // Fixed full size so the wizard is revealed (not re-laid-out) while the frame animates.
                     width: bend2DWizardFrame.expandedWidth
                     height: parent.height
-                    active: bend2DWizardFrame.visible
+                    active: bend2DWizardFrame.pageActive
+                    // One still picture while the frame moves; drawn directly (sharp text) at rest.
+                    layer.enabled: bend2DWizardFrame.moving
+                    layer.live: false
                     source: bend2DWizardFrame.studioPage ? "views/panels/CadStudioView.qml"
                                                          : "views/panels/V11Delem2DWizard.qml"
                     onLoaded: {
                         item.appState = appState
+                        bend2DWizardFrame.pageLoaded()
                         if (bend2DWizardFrame.studioPage) {
                             item.viewMode = Number(argumentValue("--cad-studio=", "0"))
                             item.playing = Qt.application.arguments.indexOf("--cad-studio-play") !== -1
@@ -1238,7 +1282,7 @@ ApplicationWindow {
                         }
                     }
                 }
-                // Corner caps keep the rounded silhouette when the layer mask is off.
+                // Corner caps give the rounded silhouette.
                 Repeater {
                     model: 4
                     Canvas {
@@ -1248,7 +1292,6 @@ ApplicationWindow {
                         height: bend2DWizardFrame.radius
                         x: capRight ? parent.width - width : 0
                         y: capBottom ? parent.height - height : 0
-                        visible: !bend2DWizardFrame.layer.enabled
                         onPaint: {
                             var ctx = getContext("2d"), r = width
                             var cx = capRight ? 0 : r, cy = capBottom ? 0 : r
@@ -1270,14 +1313,6 @@ ApplicationWindow {
                     border.color: parent.border.color
                     border.width: 1
                 }
-                }
-                Rectangle {
-                    id: bend2DWizardMask
-                    width: bend2DWizardFrame.width
-                    height: bend2DWizardFrame.height
-                    radius: bend2DWizardFrame.radius
-                    visible: false
-                    layer.enabled: true
                 }
             }
         }
