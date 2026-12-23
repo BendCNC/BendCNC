@@ -34,10 +34,6 @@ QtObject {
     readonly property int cadPartValueWidth: 720
     readonly property int cadProgramFieldHeight: 28
     readonly property int cadGenerateSpacing: 5
-    readonly property var cadTableColumns: [
-        ["Bend", 40], ["Mode", 56], ["Angle", 56], ["Width", 64], ["Ton", 70], ["V-Die", 64],
-        ["Dir", 42], ["Ref", 50], ["Setup", 56], ["Punch", 60], ["Change", 62], ["BG Pos", 70], ["BG R", 68], ["Status", 66]
-    ]
 
     readonly property int ramDroHeaderHeight: 33
     readonly property int ramDroBodyGap: 7

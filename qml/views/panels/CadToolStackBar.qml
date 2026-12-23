@@ -10,12 +10,18 @@ Item {
     property string kind: "punch"
     property bool metric: false
     property int barHeight: 24
+    property bool showCaption: true
 
     readonly property var stack: Geometry.toolStack(bend, kind)
-    readonly property bool covered: stack.total + 1e-3 >= stack.required
+    readonly property bool covered: stack.total + 0.01 >= stack.required
+    readonly property real margin: stack.total - stack.required
     readonly property real pxPerIn: width / Math.max(stack.hi - stack.lo, 1e-6)
 
-    implicitHeight: barHeight + 26
+    function len(value, decimals) {
+        return metric ? Units.len(value, true) : value.toFixed(decimals) + "\""
+    }
+
+    implicitHeight: barHeight + (showCaption ? 24 : 8)
 
     Rectangle {
         visible: bar.stack.required > 0
@@ -24,7 +30,7 @@ Item {
         z: 2
         width: bar.stack.required * bar.pxPerIn
         height: bar.barHeight + 6
-        color: "transparent"
+        color: bar.covered ? "#12F59E0B" : "#1ADC2626"
         border.color: bar.covered ? "#F59E0B" : "#DC2626"
         border.width: 2
         radius: 4
@@ -56,7 +62,7 @@ Item {
                     id: gapLabel
                     anchors.centerIn: parent
                     renderType: Text.NativeRendering
-                    text: qsTr("GAP ") + Units.len(Math.round(modelData.w * 1000) / 1000, bar.metric, 3)
+                    text: qsTr("GAP ") + bar.len(Math.round(modelData.w * 1000) / 1000, 3)
                     color: "#B91C1C"
                     font.pixelSize: 11
                     font.bold: true
@@ -74,14 +80,14 @@ Item {
             width: Math.max(2, modelData.w * bar.pxPerIn)
             height: bar.barHeight
             opacity: modelData.active ? 1 : 0.55
-            radius: 2
-            color: bar.kind === "die" ? "#475569" : "#334155"
+            radius: 3
+            color: bar.kind === "die" ? "#786956" : "#334155"
             border.color: "#F8FAFC"
             Text {
                 anchors.centerIn: parent
                 visible: implicitWidth + 2 <= parent.width
                 renderType: Text.NativeRendering
-                text: Units.len(modelData.w, bar.metric, 2, false)
+                text: bar.metric ? Units.len(modelData.w, true) : String(Math.round(modelData.w * 100) / 100) + "\""
                 color: "#FFFFFF"
                 font.family: "Consolas"
                 font.pixelSize: 11
@@ -91,14 +97,17 @@ Item {
     }
 
     Text {
+        visible: bar.showCaption
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         renderType: Text.NativeRendering
         text: bar.stack.pieces.length === 0 ? qsTr("No stack assigned")
-            : qsTr("Bend ") + Units.len(bar.stack.required, bar.metric, 3)
-              + (bar.covered ? "" : "  \u00B7  " + qsTr("NOT COVERED"))
+            : qsTr("Bend ") + bar.len(bar.stack.required, 3)
+              + "  \u00B7  " + (!bar.covered ? qsTr("NOT COVERED") + " (" + bar.len(bar.margin, 2) + ")"
+                 : bar.margin >= 0.015 ? "+" + bar.len(bar.margin, 2) + " " + qsTr("margin") : qsTr("COVERED"))
         color: bar.stack.pieces.length === 0 ? "#64748B" : (bar.covered ? "#B45309" : "#B91C1C")
-        font.pixelSize: 11
+        font.family: "Consolas"
+        font.pixelSize: 10
         font.bold: true
     }
 }

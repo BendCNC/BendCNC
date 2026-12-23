@@ -3,13 +3,19 @@
 Production port of the designer `v11-gemini-precision` CAD menu. The designer's sample data is
 replaced by the real import, planner and tooling catalog in `AppState`.
 
-## Compact view (`qml/CadImportView.qml`)
+## One layout, two sizes
+- `qml/views/panels/CadStudioView.qml` holds the designer layout (`V11CadImportStudio.qml`) for both sizes.
+  `expanded: false` is the CAD tab, `expanded: true` is the studio. Each body loads only when it is used.
+- `qml/CadImportView.qml` embeds the compact size and keeps the file picker, the tooling details popup,
+  the geometry modal and the load progress overlay.
+
+## Compact view
 - Header with IMPORT CAD, program name and EXPAND STUDIO; an empty state with BROWSE when no file is loaded.
 - Part card, flat pattern preview, bend sequence table, punch stack and GENERATE BEND PROGRAM.
 - The import picker keeps its production functions (folders, samples, USB, search, sorting, new folder).
 - The selected step is shared with the studio through `AppState.cadSelectedBendIndex`.
 
-## Studio (`qml/views/panels/CadStudioView.qml`)
+## Studio
 - Opened by `AppState.cadStudioOpen`; hosted by `main.qml` in the same animated frame as the 2D wizard.
 - It covers STOP and KILL HYDRAULICS, so it closes when the tab changes or a run starts.
 - Modes: 1 BEND SIM, 2 FLAT PATTERN, 3 3D FOLDED.
@@ -22,7 +28,9 @@ replaced by the real import, planner and tooling catalog in `AppState`.
 
 ## Shared code
 - `qml/core/sheetmetal/CadPreviewGeometry.js`: `flatPattern`, `foldedModel`, `toolStack`, `rowBendId`.
-- `CadFlatPatternView.qml`, `CadFoldedPartView.qml`, `CadToolStackBar.qml` in `qml/views/panels`.
+- `CadToolStackBar.qml` in `qml/views/panels`.
+- `LiveScene3D.cameraStripVisible` hides the scene's own camera buttons, because the studio has its own.
+- MAX TONNAGE compares the total bend tonnage with 25.0 T, like Create Bend. 12.5 T is the limit per cylinder.
 - `AppState.cadProgramBendRecords()` builds the bend records for both generation and simulation.
 - The stack bar reports NOT COVERED when the segments are shorter than the bend. This is separate from the planner status.
 

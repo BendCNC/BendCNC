@@ -229,8 +229,6 @@ qt_add_qml_module(prototype
         qml/views/panels/V7ProgramsLeftView.qml
         qml/views/panels/V8SettingsLeftView.qml
         qml/views/panels/V11Delem2DWizard.qml
-        qml/views/panels/CadFlatPatternView.qml
-        qml/views/panels/CadFoldedPartView.qml
         qml/views/panels/CadStudioView.qml
         qml/views/panels/CadToolStackBar.qml
         qml/views/panels/ThcLiveTuningPreview.qml

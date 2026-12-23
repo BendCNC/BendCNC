@@ -767,6 +767,9 @@ Item {
     readonly property bool sideView: viewMode.indexOf("side") === 0
     // Set by touch/mouse camera gestures; side views stop auto-following then.
     property bool userAdjusted: false
+    // Hosts with their own view buttons hide the strip and its 70 px margin.
+    property bool cameraStripVisible: true
+    readonly property int stripMargin: cameraStripVisible ? 70 : 0
     // Part box in scene units from its 8 mapped corners (includes the
     // transition node transform, unlike bounds + parent.position).
     function partSceneBox() {
@@ -798,8 +801,8 @@ Item {
         var depth = Math.max(w, h, box.hi.z - box.lo.z)
         orthoCamera.position = Qt.vector3d(0, 0, depth * 4 + 200)
         // 12% margin; the left button strip takes ~70 px.
-        var mag = Math.max(0.01, Math.min((view.width - 70) / (w * 1.12), view.height / (h * 1.12)))
-        orthoCamera.x = -35 / mag   // centre the part in the area right of the strip
+        var mag = Math.max(0.01, Math.min((view.width - stripMargin) / (w * 1.12), view.height / (h * 1.12)))
+        orthoCamera.x = -stripMargin / 2 / mag   // centre the part in the area right of the strip
         orthoCamera.horizontalMagnification = mag
         orthoCamera.verticalMagnification = mag
         autoFitPending = false
@@ -816,7 +819,7 @@ Item {
         var pts = [view.mapFrom3DScene(box.lo), view.mapFrom3DScene(box.hi)]
         var minX = Math.min(pts[0].x, pts[1].x), maxX = Math.max(pts[0].x, pts[1].x)
         var minY = Math.min(pts[0].y, pts[1].y), maxY = Math.max(pts[0].y, pts[1].y)
-        if (minX < 70 || maxX > view.width - 4 || minY < 4 || maxY > view.height - 4)
+        if (minX < stripMargin || maxX > view.width - 4 || minY < 4 || maxY > view.height - 4)
             fitDeferTimer.restart()
     }
     // Automatic refits reuse the first framing of this part: the posed part
@@ -1370,6 +1373,7 @@ Item {
 
     // Camera buttons: vertical strip on the left (below the NOW badge).
     Rectangle {
+        visible: root.cameraStripVisible
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.topMargin: 40

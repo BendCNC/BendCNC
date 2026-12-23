@@ -84,8 +84,9 @@ Item {
             verify(first)
             const y = first.height / 2
             mousePress(first, 20, y)
-            compare(studio.dragFrom, 0)
+            mouseMove(first, 20, y + 20)   // the drag starts after 6 px
             mouseMove(first, 20, y + 2 * (first.height + 6))
+            compare(studio.dragFrom, 0)
             compare(studio.dragTo, 2)
             mouseRelease(first, 20, y + 2 * (first.height + 6))
             compare(ids(), "BCA")
@@ -107,6 +108,7 @@ Item {
         function test_compactAndStackButtons() {
             mouseClick(findChild(studio, "cad-studio-stack-toggle"))
             verify(findChild(studio, "cad-studio-stack-overlay").visible)
+            studio.stackOpen = false   // the overlay covers the header
             mouseClick(findChild(studio, "cad-studio-compact"))
             compare(closeSpy.count, 1)
         }
