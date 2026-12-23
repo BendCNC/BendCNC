@@ -1446,7 +1446,7 @@ Item {
 
                                 // Bent sheet: outer vertex at -depth, legs rest on the V shoulders.
                                 var legRise = (Math.PI - 2 * halfA) * 0.5
-                                var leg = Math.max(vOpen * 1.4, 1.2)
+                                var leg = Math.max(vOpen * 1.4, 1.2, 56 / s)
                                 var vy = -depth + thick * 0.5
                                 ctx.beginPath()
                                 ctx.moveTo(px(-Math.cos(legRise) * leg), py(vy + Math.sin(legRise) * leg))
