@@ -81,6 +81,19 @@ Item {
             compare(editSpy.signalArguments[0][0], 2)
         }
 
+        function test_length_units_data() {
+            return [ { tag: "inches", metric: false, value: "10.0354", text: "10.0354 in" },
+                     { tag: "below 100 mm", metric: true, value: "0.9494", text: "24.11 mm" },
+                     { tag: "above 100 mm", metric: true, value: "10.0354", text: "25.49 cm" },
+                     { tag: "missing", metric: true, value: undefined, text: "0.00 mm" } ]
+        }
+        function test_length_units(data) {
+            state.metricUnits = data.metric
+            var shown = list().lenNum(data.value) + " " + list().lenUnit(data.value)
+            state.metricUnits = false
+            compare(shown, data.text)
+        }
+
         function test_delete_asks_first() {
             tryVerify(function() { return findChild(list(), "program-bend-delete-0") !== null })
             mouseClick(findChild(list(), "program-bend-delete-0"))
