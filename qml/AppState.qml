@@ -9,6 +9,7 @@ import "core/execution/ExecutionStateModel.js" as ExecutionModel
 import "core/execution/DwellAndBailOut.js" as DwellAndBailOut
 import "core/storage/EntityStorage.js" as EntityStorage
 import "core/storage/EntityEditingManager.js" as EntityEditingManager
+import "core/storage/JavaBackupImport.js" as JavaBackupImport
 import "core/settings/SettingsModel.js" as SettingsModel
 import "core/machine/BackGauge.js" as BackGauge
 import "core/Units.js" as Units
@@ -4238,6 +4239,106 @@ QtObject {
             return false
         programs = nextPrograms
         return true
+    }
+
+    // Selective import from a Java BendControl backup. Only adds records, plus
+    // the tool/material updates the operator ticked; settings are not touched.
+    readonly property string javaImportFolder: "Java import"
+    signal libraryImported()
+
+    function javaImportLibrary() {
+        var library = programToolingLibrary || ({})
+        var stored = function(kind, fallback) {
+            var list = storageBackendReady ? loadEntities(kind) : []
+            return list.length > 0 ? list : (fallback || [])
+        }
+        return {
+            programs: programs,
+            punches: stored("punches", library.punches),
+            dies: stored("dies", library.dies),
+            materials: stored("materials", library.materials),
+            bends: stored("bends", allBends)
+        }
+    }
+
+    function importJavaBackup(data, checked) {
+        var busy = programLibraryBusyReason()
+        if (busy.length > 0)
+            return programLibraryResult(false, busy)
+        if (runProgramEditing)
+            return programLibraryResult(false, "Finish editing the program first.")
+        if (manualModeEnabled)
+            return programLibraryResult(false, "Leave Manual mode first.")
+        var current = javaImportLibrary()
+        var change = JavaBackupImport.plan(data, checked || ({}), current)
+        if (change.total === 0)
+            return programLibraryResult(false, "Nothing selected to import.")
+
+        var operations = []
+        var tools = ({})
+        var toolCount = 0
+        var kinds = ["punches", "dies", "materials"]
+        for (var k = 0; k < kinds.length; k++) {
+            var kind = kinds[k]
+            var changed = change[kind].add.length + change[kind].update.length
+            tools[kind] = changed > 0
+                ? JavaBackupImport.mergeTools(current[kind], change[kind], nextUnusedName) : current[kind]
+            if (changed > 0)
+                operations.push({ kind: kind, items: tools[kind] })
+            toolCount += changed
+        }
+
+        var nextPrograms = programs.slice(0)
+        var stamp = programTimestamp()
+        for (var p = 0; p < change.programs.length; p++) {
+            var source = change.programs[p].program
+            var bends = change.programs[p].bends.map(function(bend) {
+                return bendFromStorage(bend, tools.punches, tools.dies, tools.materials)
+            })
+            var sourceId = String(source.id || "")
+            var idTaken = sourceId.length === 0 || nextPrograms.some(function(existing) {
+                return existing && String(existing.id || "") === sourceId
+            })
+            nextPrograms.push({
+                id: idTaken ? uniqueEntityId("program", [nextPrograms]) : sourceId,
+                name: nextUnusedName(source.name, nextPrograms),
+                source: "storage",
+                bends: cloneBends(bends),
+                cadPreviewJson: String(source.cadPreviewJson || ""),
+                folder: javaImportFolder,
+                createdAt: stamp,
+                updatedAt: stamp
+            })
+        }
+        if (change.programs.length > 0)
+            operations.push({ kind: "programs", items: nextPrograms })
+
+        var nextBends = current.bends.slice(0)
+        for (var b = 0; b < change.bends.length; b++)
+            nextBends.push(Object.assign({}, change.bends[b], { name: nextUnusedName(change.bends[b].name, nextBends) }))
+        if (change.bends.length > 0)
+            operations.push({ kind: "bends", items: nextBends })
+
+        if (!persistEntityTransaction(operations))
+            return programLibraryResult(false, "Could not save the imported data. Nothing was changed.")
+
+        var hadPrograms = programs.length > 0
+        programs = nextPrograms
+        if (!hadPrograms && nextPrograms.length > 0) {
+            selectedProgramIndex = 0
+            selectedRunBend = 0
+        }
+        if (toolCount > 0)
+            refreshToolingLibrary(tools.punches, tools.dies, tools.materials)
+        else
+            syncActiveProgramState()
+        if (change.bends.length > 0 || toolCount > 0)
+            setAllBends(nextBends, tools.punches, tools.dies, tools.materials)
+        log("PROGRAMS", "Java import: " + change.programs.length + " programs, " + change.bends.length
+            + " bends, " + toolCount + " tools/materials")
+        libraryImported()
+        return programLibraryResult(true, "", { programs: change.programs.length,
+            bends: change.bends.length, tools: toolCount })
     }
 
     function storeProgramFolders(nextFolders) {

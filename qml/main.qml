@@ -1173,6 +1173,17 @@ ApplicationWindow {
                     Behavior on opacity { NumberAnimation { duration: 180 } }
                     MouseArea { anchors.fill: parent }  // block clicks to panels underneath
 
+                // Views keep their own copy of the library; reload the open one.
+                Connections {
+                    target: appState
+                    function onLibraryImported() {
+                        smokeDataStore.reload()
+                        var source = leftTabLoader.source
+                        leftTabLoader.source = ""
+                        leftTabLoader.source = source
+                    }
+                }
+
                 // The studio covers STOP, so it never stays open during a run.
                 Connections {
                     target: appState

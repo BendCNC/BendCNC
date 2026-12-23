@@ -22,6 +22,9 @@ qml/AppState.qml | function programStampOrFallback(
 qml/AppState.qml | label: "REGENERATE"
 # Backup & restore manager
 qml/AppState.qml | showPopup("BACKUP & RESTORE", "", 1, "backup")
+# Selective import from a Java BendControl backup
+qml/MachinePopupLayer.qml | JavaImportWizard {
+qml/AppState.qml | function importJavaBackup(
 # Operator TH stop is not an alarm
 qml/AppState.qml | property bool tonnageHoldStopRequested
 # Unfold plan fields for LIVE punch drawing

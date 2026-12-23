@@ -34,6 +34,7 @@
 #include <QTemporaryFile>
 #include <QTimer>
 #include <QUuid>
+#include <private/qzipreader_p.h>
 #include <QtConcurrentRun>
 
 #include <algorithm>
@@ -1916,6 +1917,88 @@ bool HostSystemBackend::importAndRestoreBackup(const QString &externalPath, bool
     }
     emit backupsChanged();
     return restoreBackupAndRestart(target, true);
+}
+
+QVariantList HostSystemBackend::listJavaBackups() const
+{
+    const QString javaFolder = QStringLiteral(".BendControl/storage/backup");
+    QList<QPair<QString, QString>> places{
+        {QDir::home().filePath(javaFolder), QStringLiteral("Java app on this computer")},
+        {QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), QStringLiteral("Downloads")}};
+    for (const QVariant &v : listExternalVolumes()) {
+        const QVariantMap volume = v.toMap();
+        const QDir root(volume.value(QStringLiteral("root")).toString());
+        const QString label = volume.value(QStringLiteral("label")).toString();
+        places.append({root.absolutePath(), label});
+        places.append({root.filePath(QStringLiteral("BendCNC-backups")), label});
+        places.append({root.filePath(javaFolder), label});
+    }
+    static const QRegularExpression pattern(QStringLiteral("^B(\\d{10})(.*)\\.zip$"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    QVariantList rows;
+    for (const auto &place : std::as_const(places)) {
+        if (place.first.isEmpty())
+            continue;
+        for (const QFileInfo &info : QDir(place.first).entryInfoList({QStringLiteral("B*.zip")}, QDir::Files)) {
+            const auto m = pattern.match(info.fileName());
+            const QDateTime when = QDateTime::fromString(QStringLiteral("20") + m.captured(1),
+                                                         QStringLiteral("yyyyMMddHHmm"));
+            if (!m.hasMatch() || !when.isValid())
+                continue;
+            rows.append(QVariantMap{
+                {QStringLiteral("path"), info.absoluteFilePath()},
+                {QStringLiteral("label"), m.captured(2).isEmpty() ? info.completeBaseName() : m.captured(2)},
+                {QStringLiteral("location"), place.second},
+                {QStringLiteral("dateMs"), double(when.toMSecsSinceEpoch())},
+                {QStringLiteral("dateText"), when.toString(QStringLiteral("MMM. d, yyyy HH:mm"))}});
+        }
+    }
+    std::sort(rows.begin(), rows.end(), [](const QVariant &a, const QVariant &b) {
+        return a.toMap().value(QStringLiteral("dateMs")).toDouble()
+             > b.toMap().value(QStringLiteral("dateMs")).toDouble();
+    });
+    return rows;
+}
+
+QVariantMap HostSystemBackend::readJavaBackup(const QString &path) const
+{
+    constexpr qint64 maxBytes = 64 * 1024 * 1024;
+    const auto fail = [](const QString &reason) {
+        return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), reason}};
+    };
+    const QString local = QUrl(path).isLocalFile() ? QUrl(path).toLocalFile() : path;
+    const QFileInfo info(local);
+    if (!info.isFile() || info.size() > maxBytes)
+        return fail(QStringLiteral("The backup file cannot be opened."));
+    QZipReader zip(local);
+    if (!zip.isReadable())
+        return fail(QStringLiteral("The backup file cannot be opened."));
+    static const QStringList wanted{QStringLiteral("programs.json"), QStringLiteral("bends.json"),
+        QStringLiteral("punches.json"), QStringLiteral("dies.json"), QStringLiteral("materials.json")};
+    QVariantMap files;
+    const auto entries = zip.fileInfoList();
+    for (const auto &entry : entries) {
+        const QString name = entry.filePath.section(QLatin1Char('/'), -1);
+        if (!entry.isFile || !wanted.contains(name) || files.contains(name))
+            continue;
+        if (entry.size > maxBytes)
+            return fail(QStringLiteral("%1 is too large.").arg(name));
+        const QByteArray bytes = zip.fileData(entry.filePath);
+        if (bytes.size() != entry.size)
+            return fail(QStringLiteral("%1 is damaged and cannot be read.").arg(name));
+        files.insert(name, QString::fromUtf8(bytes));
+    }
+    if (files.isEmpty())
+        return fail(QStringLiteral("This file is not a Java BendControl backup."));
+    return {{QStringLiteral("ok"), true}, {QStringLiteral("error"), QString()}, {QStringLiteral("files"), files}};
+}
+
+bool HostSystemBackend::createPreImportBackup()
+{
+    if (!QDir(storageRoot()).exists())
+        return true; // First start: nothing to save yet.
+    return !createBackupFolder(QStringLiteral(" before Java import %1")
+        .arg(QDateTime::currentDateTime().toString(QStringLiteral("ss.zzz")))).isEmpty();
 }
 
 bool HostSystemBackend::stageSoftwareUpdate(const QString &packagePath, bool confirmed)

@@ -137,6 +137,12 @@ public:
     // reloads the restored data (kiosk: systemd Restart=on-failure).
     Q_INVOKABLE bool restoreBackupAndRestart(const QString &path, bool confirmed);
     Q_INVOKABLE bool importAndRestoreBackup(const QString &externalPath, bool confirmed);
+    // Java BendControl backups: B<yyMMddHHmm><name>.zip with flat JSON files.
+    Q_INVOKABLE QVariantList listJavaBackups() const;
+    // { ok, error, files: { "programs.json": text, ... } }. Read-only.
+    Q_INVOKABLE QVariantMap readJavaBackup(const QString &path) const;
+    // Also runs in offline validation: the import writes there too.
+    Q_INVOKABLE bool createPreImportBackup();
     Q_INVOKABLE bool stageSoftwareUpdate(const QString &packagePath, bool confirmed);
     Q_INVOKABLE void checkForApplicationUpdates();
     // Downloads the signed bundle, verifies SHA-256 and hands it to the root

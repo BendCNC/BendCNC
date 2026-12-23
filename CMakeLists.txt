@@ -212,6 +212,7 @@ qt_add_qml_module(prototype
         qml/RamDroView.qml
         qml/UserControlView.qml
         qml/MachinePopupLayer.qml
+        qml/JavaImportWizard.qml
         qml/BleedModal.qml
         qml/CadResultModal.qml
         qml/MachineAlarmPopupLayer.qml
@@ -263,6 +264,7 @@ qt_add_qml_module(prototype
         qml/core/sheetmetal/BendAllowanceCalculator.js
         qml/core/storage/EntityEditingManager.js
         qml/core/storage/EntityStorage.js
+        qml/core/storage/JavaBackupImport.js
         qml/core/MathUtil.js
         ${BENDCNC_LIVE3D_QML}
         ${BENDCNC_RUNTIME_ASSETS}
@@ -458,6 +460,31 @@ if(BUILD_TESTING)
         TIMEOUT 15
     )
 
+    qt_add_executable(java_backup_archive_tests
+        tests/tst_JavaBackupArchive.cpp
+        src/HostSystemBackend.cpp
+        src/HostSystemBackend.h
+        src/LicenseManager.cpp
+        src/LicenseManager.h
+    )
+    target_link_libraries(java_backup_archive_tests PRIVATE
+        Qt6::Network
+        Qt6::Concurrent
+        Qt6::GuiPrivate
+        Qt6::Test
+    )
+    target_compile_definitions(java_backup_archive_tests PRIVATE BENDCNC_GIT_COMMIT="test")
+    target_include_directories(java_backup_archive_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+    )
+    add_test(
+        NAME java_backup_archive_tests
+        COMMAND "$<TARGET_FILE:java_backup_archive_tests>"
+    )
+    set_tests_properties(java_backup_archive_tests PROPERTIES
+        LABELS "fast"
+        TIMEOUT 30
+    )
     qt_add_executable(press_telemetry_recorder_tests
         tests/tst_PressTelemetryRecorder.cpp
     )
@@ -591,6 +618,10 @@ if(BUILD_TESTING)
                 "PATH=path_list_prepend:${_compiler_runtime_dir};PATH=path_list_prepend:${_qt_runtime_dir}"
         )
         set_tests_properties(display_sleep_controller_tests PROPERTIES
+            ENVIRONMENT_MODIFICATION
+                "PATH=path_list_prepend:${_compiler_runtime_dir};PATH=path_list_prepend:${_qt_runtime_dir}"
+        )
+        set_tests_properties(java_backup_archive_tests PROPERTIES
             ENVIRONMENT_MODIFICATION
                 "PATH=path_list_prepend:${_compiler_runtime_dir};PATH=path_list_prepend:${_qt_runtime_dir}"
         )

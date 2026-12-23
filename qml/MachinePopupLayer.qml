@@ -1389,6 +1389,7 @@ Item {
         property var externalBackups: []
         property var volumes: []
         property bool showExternal: false
+        property bool showJavaImport: false
         // Pending confirmation: { action: "restore"|"delete"|"import", row }
         property var pending: null
         property string statusText: ""
@@ -1412,6 +1413,7 @@ Item {
             statusText = ok ? host.lastResult : host.lastError
         }
         onVisibleChanged: {
+            showJavaImport = false
             if (visible) { showExternal = false; pending = null; statusText = ""; refresh() }
         }
         Connections {
@@ -1551,6 +1553,14 @@ Item {
                             backupPopup.refresh()
                         }
                     }
+                    PopupButton {
+                        objectName: "backup-java-import"
+                        text: qsTr("IMPORT FROM JAVA APP")
+                        implicitWidth: 230; implicitHeight: 42; base: popupLayer.blue
+                        visible: !backupPopup.showExternal
+                        enabled: backupPopup.host !== null
+                        onClicked: { javaWizard.start(); backupPopup.showJavaImport = true }
+                    }
                     Item { Layout.fillWidth: true }
                     PopupButton {
                         text: qsTr("CLOSE"); implicitWidth: 120; implicitHeight: 42; base: popupLayer.charcoal
@@ -1558,6 +1568,15 @@ Item {
                     }
                 }
             }
+        }
+
+        JavaImportWizard {
+            id: javaWizard
+            anchors.fill: parent
+            visible: backupPopup.showJavaImport
+            appState: popupLayer.appState
+            host: backupPopup.host
+            onCloseRequested: { backupPopup.showJavaImport = false; backupPopup.refresh() }
         }
 
         // Inline confirmation (restore / delete)
