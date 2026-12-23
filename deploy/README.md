@@ -40,6 +40,8 @@ can import Java backups from USB and export its own. The parts are the udev rule
 `99-bendcnc-usb-mount.rules`, `bendcnc-usb-mount@.service` and `/usr/local/sbin/bendcnc-usb-mount`.
 The SD card, the eMMC and a USB disk the system runs from are never touched. ext4 is not mounted.
 
+First published image with USB mounting: `26.12.23.2` (sha256 `4f2b0a33...be52`).
+
 An app update does not install system files. On a press flashed before this was added, update the
 app first and then run once (it asks for the `cnc` password and survives reboots):
 
