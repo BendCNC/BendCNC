@@ -87,10 +87,12 @@ curl -fsSL "https://nodejs.org/dist/v$NODE_VER/node-v$NODE_VER-linux-arm64.tar.x
     | tar -xJ -C "$PL/runtime/node" --strip-components=1
 rm -rf "$PL/runtime/node/include" "$PL/runtime/node/share" "$PL/runtime/node/lib/node_modules/npm" "$PL/runtime/node/lib/node_modules/corepack" \
     "$PL/runtime/node/bin/npm" "$PL/runtime/node/bin/npx" "$PL/runtime/node/bin/corepack"
-docker run --rm -v "$PL/runtime/python:/t" python:3.10-slim pip install -q --no-cache-dir --target /t \
+# Packages come back through stdout: Docker Desktop can hand the container an
+# empty folder for a WSL bind mount, and pip then succeeds with nothing on the host.
+docker run --rm python:3.10-slim sh -c 'pip install -q --no-cache-dir --target /t \
     --platform manylinux2014_aarch64 --platform manylinux_2_17_aarch64 --python-version 3.10 \
-    --implementation cp --only-binary=:all: shapely==2.1.2 numpy==2.2.6 networkx==3.4.2
-docker run --rm -v "$PL:/p" alpine chown -R "$(id -u):$(id -g)" /p
+    --implementation cp --only-binary=:all: shapely==2.1.2 numpy==2.2.6 networkx==3.4.2 >&2 \
+    && tar -C /t -cf - .' | tar -C "$PL/runtime/python" -xf -
 tar -rf "$OUT/bendcnc-qt-arm64.tar" -C "$CTX/planner" sequence-planner
 # Root helpers refreshed by bendcnc-deploy-kiosk on future updates (LF only).
 mkdir -p "$CTX/sys/system-helpers"
