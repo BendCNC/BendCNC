@@ -94,6 +94,15 @@ Item {
             compare(shown, data.text)
         }
 
+        function test_tonnage_level_data() {
+            return [ { tag: "one ram", tons: "12.500", level: 0 }, { tag: "over one ram", tons: "12.501", level: 1 },
+                     { tag: "machine max", tons: "25.000", level: 1 }, { tag: "over machine max", tons: "25.001", level: 2 },
+                     { tag: "missing", tons: undefined, level: 0 } ]
+        }
+        function test_tonnage_level(data) {
+            compare(list().tonnageLevel(data.tons), data.level)
+        }
+
         function test_delete_asks_first() {
             tryVerify(function() { return findChild(list(), "program-bend-delete-0") !== null })
             mouseClick(findChild(list(), "program-bend-delete-0"))

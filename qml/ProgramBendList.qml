@@ -25,6 +25,12 @@ Rectangle {
     readonly property real selCompNum: numericValue(selBend.compensation, 0.0)
     readonly property real selTonsNum: numericValue(selBend.tonnage, 0.0)
 
+    // Same limits as the CAD checks in AppState: one ram, whole machine.
+    readonly property real ramTons: 12.5
+    readonly property real machineTons: 25.0
+    readonly property int maxStepDots: 8
+    readonly property int firstStepDot: Math.max(0, Math.min(safeIdx - 4, (bends ? bends.length : 0) - maxStepDots))
+
     readonly property int rowHeight: 66
     readonly property int rowSpacing: 6
     readonly property int rowPitch: rowHeight + rowSpacing
@@ -38,6 +44,15 @@ Rectangle {
     function numericValue(value, fallback) {
         var n = Number(value)
         return isFinite(n) ? n : fallback
+    }
+
+    function tonnageLevel(value) {
+        var tons = numericValue(value, 0)
+        return tons > machineTons ? 2 : (tons > ramTons ? 1 : 0)
+    }
+
+    function tonnageColor(value) {
+        return ["#15803D", "#B45309", "#DC2626"][tonnageLevel(value)]
     }
 
     function lenNum(value) {
@@ -171,8 +186,8 @@ Rectangle {
             spacing: 10
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                width: 52
-                height: 52
+                Layout.preferredWidth: 52
+                Layout.preferredHeight: 52
                 radius: 26
                 color: "#F0F9FF"
                 border.color: "#BAE6FD"
@@ -483,7 +498,7 @@ Rectangle {
                                         Text {
                                             renderType: Text.NativeRendering
                                             text: root.textValue(sr.bend.tonnage, "0.0") + " T"
-                                            color: "#15803D"
+                                            color: root.tonnageColor(sr.bend.tonnage)
                                             font.family: "Consolas"
                                             font.bold: true
                                             font.pixelSize: 10
@@ -575,14 +590,14 @@ Rectangle {
                         Row {
                             spacing: 4
                             Repeater {
-                                model: Math.min(8, seqLv.count)
+                                model: Math.min(root.maxStepDots, seqLv.count)
                                 Rectangle {
                                     required property int index
-                                    width: index === root.safeIdx ? 16 : 7
+                                    readonly property bool current: root.firstStepDot + index === root.safeIdx
+                                    width: current ? 16 : 7
                                     height: 7
                                     radius: 4
-                                    color: index === root.safeIdx ? "#38BDF8"
-                                         : (index < root.safeIdx ? "#22C55E" : "#475569")
+                                    color: current ? "#38BDF8" : "#475569"
                                 }
                             }
                         }
@@ -647,8 +662,8 @@ Rectangle {
                             Layout.preferredWidth: 1.15
                             Layout.preferredHeight: 74
                             radius: 7
-                            color: root.selTonsNum > 12.5 ? "#FEF2F2" : "#F8FAFC"
-                            border.color: root.selTonsNum > 12.5 ? "#FCA5A5" : "#CBD5E1"
+                            color: ["#F8FAFC", "#FFFBEB", "#FEF2F2"][root.tonnageLevel(root.selTonsNum)]
+                            border.color: ["#CBD5E1", "#FCD34D", "#FCA5A5"][root.tonnageLevel(root.selTonsNum)]
                             border.width: 1
                             ColumnLayout {
                                 anchors.fill: parent
@@ -667,8 +682,7 @@ Rectangle {
                                     Layout.alignment: Qt.AlignHCenter
                                     renderType: Text.NativeRendering
                                     text: root.textValue(root.selBend.tonnage, "0.000") + " T"
-                                    color: root.selTonsNum > 12.5 ? "#DC2626"
-                                         : (root.selTonsNum >= 10.0 ? "#B45309" : "#15803D")
+                                    color: root.tonnageColor(root.selTonsNum)
                                     font.family: "Consolas"
                                     font.bold: true
                                     font.pixelSize: 20
@@ -679,11 +693,10 @@ Rectangle {
                                     radius: 3
                                     color: "#E2E8F0"
                                     Rectangle {
-                                        width: Math.max(6, parent.width * Math.min(1, root.selTonsNum / 12.5))
+                                        width: Math.max(6, parent.width * Math.min(1, root.selTonsNum / root.machineTons))
                                         height: parent.height
                                         radius: 3
-                                        color: root.selTonsNum > 12.5 ? "#DC2626"
-                                             : (root.selTonsNum >= 10.0 ? "#D97706" : "#16A34A")
+                                        color: root.tonnageColor(root.selTonsNum)
                                     }
                                 }
                             }

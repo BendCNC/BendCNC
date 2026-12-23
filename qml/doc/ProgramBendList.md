@@ -10,6 +10,9 @@ the active program has no schema 5 CAD export, such as Java app imports.
   The list never changes data itself; `RunView.qml` handles the signals.
 - `locked` disables edit, delete and reorder. Selecting stays available and
   `AppState.selectRunBend` decides whether to accept it.
+- Tonnage is green up to 12.5 T (one ram), amber above it and red above 25 T (the
+  machine), the same limits as the CAD checks. The bar is full at 25 T.
+- The step dots show the position of the selected bend, not completed bends.
 - If `rowHeight` changes, `rowPitch` follows it and drag reordering keeps working.
 - Metric lengths show as mm below 100 mm and as cm above. Take the unit from
   `lenUnit(value)`; never write a fixed "mm" next to `lenNum(value)`.
