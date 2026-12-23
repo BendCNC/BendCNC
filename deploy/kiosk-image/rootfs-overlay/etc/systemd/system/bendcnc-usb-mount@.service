@@ -1,0 +1,13 @@
+[Unit]
+Description=Mount USB drive %I for BendCNC
+# Stops (and unmounts) when the drive is unplugged.
+BindsTo=dev-%i.device
+After=dev-%i.device local-fs.target
+
+[Service]
+# No sandbox options here: they would hide the mount from the kiosk.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/bendcnc-usb-mount mount %I
+ExecStop=/usr/local/sbin/bendcnc-usb-mount unmount %I
+TimeoutStartSec=30

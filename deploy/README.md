@@ -32,3 +32,17 @@ user `cnc` / password `1234` (`ssh cnc@bendcnc.local`; append your public key to
 `~/.ssh/authorized_keys` for key login).
 Root is locked. SSH host keys are generated on first boot; `/data` grows to fill the SD.
 The root filesystem is read-only (overlayroot tmpfs); persistent state lives in `/data`.
+
+## USB drives
+
+The image mounts FAT32, exFAT and NTFS drives on `/media/usb-<device>`, writable by `cnc`, so the app
+can import Java backups from USB and export its own. The parts are the udev rule
+`99-bendcnc-usb-mount.rules`, `bendcnc-usb-mount@.service` and `/usr/local/sbin/bendcnc-usb-mount`.
+The SD card, the eMMC and a USB disk the system runs from are never touched. ext4 is not mounted.
+
+An app update does not install system files. On a press flashed before this was added, update the
+app first and then run once (it asks for the `cnc` password and survives reboots):
+
+```bash
+ssh -t cnc@bendcnc.local sudo bash /data/bendcnc-qt/system-helpers/install-usb-mount.sh
+```

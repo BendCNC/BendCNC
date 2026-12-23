@@ -95,12 +95,19 @@ tar -rf "$OUT/bendcnc-qt-arm64.tar" -C "$CTX/planner" sequence-planner
 # Root helpers refreshed by bendcnc-deploy-kiosk on future updates (LF only).
 mkdir -p "$CTX/sys/system-helpers"
 tr -d '\r' < "$HERE/bendcnc-flash-firmware" > "$CTX/sys/system-helpers/bendcnc-flash-firmware"
+# USB mounting for presses installed before the SD image had it (run once, by hand).
+tr -d '\r' < "$HERE/install-usb-mount.sh" > "$CTX/sys/system-helpers/install-usb-mount.sh"
+for f in usr/local/sbin/bendcnc-usb-mount etc/systemd/system/bendcnc-usb-mount@.service etc/udev/rules.d/99-bendcnc-usb-mount.rules; do
+    mkdir -p "$CTX/sys/system-helpers/usb-mount/$(dirname "$f")"
+    tr -d '\r' < "$HERE/../kiosk-image/rootfs-overlay/$f" > "$CTX/sys/system-helpers/usb-mount/$f"
+done
 tar -rf "$OUT/bendcnc-qt-arm64.tar" -C "$CTX/sys" system-helpers
 tar -tf "$OUT/bendcnc-qt-arm64.tar" > "$CTX/list.txt"
 grep -qx prototype "$CTX/list.txt" && grep -q 'assets/Dies/.*\.bcg$' "$CTX/list.txt"
 grep -qx 'sequence-planner/tools/plan_sequence.mjs' "$CTX/list.txt" && grep -qx 'sequence-planner/runtime/node/bin/node' "$CTX/list.txt"
 grep -q '^sequence-planner/runtime/python/shapely/' "$CTX/list.txt"
 grep -qx 'system-helpers/bendcnc-flash-firmware' "$CTX/list.txt"
+grep -qx 'system-helpers/install-usb-mount.sh' "$CTX/list.txt" && grep -qx 'system-helpers/usb-mount/usr/local/sbin/bendcnc-usb-mount' "$CTX/list.txt"
 # bendcnc-deploy-kiosk rejects anything that is not a regular file or directory.
 ! tar -tvf "$OUT/bendcnc-qt-arm64.tar" | grep -qv '^[-d]' || { echo "bundle contains links/special files" >&2; exit 1; }
 sha256sum "$OUT/bendcnc-qt-arm64.tar" | tee "$OUT/bendcnc-qt-arm64.tar.sha256"

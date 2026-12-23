@@ -26,6 +26,7 @@ t no-license      "! find $D/bendcnc-qt-state/config -name License.conf | grep -
 t firstboot       "[ -L $R/etc/systemd/system/multi-user.target.wants/bendcnc-firstboot.service ]"
 t kiosk-gated     "[ -L $R/etc/systemd/system/multi-user.target.wants/bendcnc-qt-kiosk.service ] && grep -q 'ConditionPathExists=/data/bendcnc-qt-state/bendcnc-installed' $R/etc/systemd/system/bendcnc-qt-kiosk.service.d/10-bendcnc-installed.conf"
 t services        "for s in NetworkManager avahi-daemon ssh bendcnc-growdata bendcnc-hostkeys; do [ -L $R/etc/systemd/system/multi-user.target.wants/\$s.service ] || exit 1; done"
+t usb-mount       "[ -x $R/usr/local/sbin/bendcnc-usb-mount ] && bash -n $R/usr/local/sbin/bendcnc-usb-mount && [ -s $R/etc/systemd/system/bendcnc-usb-mount@.service ] && grep -q 'bendcnc-usb-mount@' $R/etc/udev/rules.d/99-bendcnc-usb-mount.rules && ! grep -q \$(printf '\r') $R/usr/local/sbin/bendcnc-usb-mount && [ -x $R/usr/bin/ntfs-3g ] && [ -x $R/usr/bin/lsblk ]"
 t overlayroot     "grep -q '^overlayroot=\"tmpfs:recurse=0\"' $R/etc/overlayroot.conf"
 t no-host-keys    "! ls $R/etc/ssh/ssh_host_* >/dev/null 2>&1 && [ ! -s $R/etc/machine-id ]"
 t no-dev-keys     "! [ -s $R/home/cnc/.ssh/authorized_keys ] && ! [ -s $R/root/.ssh/authorized_keys ]"

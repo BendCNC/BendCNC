@@ -12,6 +12,11 @@ replaced by the real import, planner and tooling catalog in `AppState`.
 ## Compact view
 - Header with IMPORT CAD, program name and EXPAND STUDIO; an empty state with BROWSE when no file is loaded.
 - Part card, flat pattern preview, bend sequence table, punch stack and GENERATE BEND PROGRAM.
+- The bend sequence shows the installed tooling (`CadToolingRow.qml`), in both sizes. The first row is the
+  initial tooling. A row above a bend shows what changes there: kept pieces, removed (dashed red) and added
+  (green), with KEEP when that tool does not change. Amber means segments only, red means a new punch or die.
+  `Geometry.toolingRow()` compares the real stacks, in operator view; `AppState.toolChangeBeforeBend` decides
+  whether there is a change. A click selects the step and opens the stack.
 - The import picker keeps its production functions (folders, samples, USB, search, sorting, new folder).
 - The selected step is shared with the studio through `AppState.cadSelectedBendIndex`.
 
@@ -27,7 +32,7 @@ replaced by the real import, planner and tooling catalog in `AppState`.
 - GENERATE uses the same `AppState.cadAction("generate")` as the compact view.
 
 ## Shared code
-- `qml/core/sheetmetal/CadPreviewGeometry.js`: `flatPattern`, `foldedModel`, `toolStack`, `rowBendId`.
+- `qml/core/sheetmetal/CadPreviewGeometry.js`: `flatPattern`, `foldedModel`, `toolStack`, `rowBendId`, `toolingRow`.
 - `CadToolStackBar.qml` in `qml/views/panels`.
 - `LiveScene3D.cameraStripVisible` hides the scene's own camera buttons, because the studio has its own.
 - MAX TONNAGE compares the total bend tonnage with 25.0 T, like Create Bend. 12.5 T is the limit per cylinder.

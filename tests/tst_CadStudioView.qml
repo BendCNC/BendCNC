@@ -113,6 +113,99 @@ Item {
             compare(closeSpy.count, 1)
         }
 
+        function tooling(id, seq, punch, widths, rack) {
+            const r = row(id, seq)
+            r.punch = punch
+            r.punchId = punch
+            r.dieId = "D8"
+            r.punchSegmentWidths = widths
+            r.punchSegmentStartIn = 0
+            r.dieSegmentWidths = [6]
+            r.dieSegmentStartIn = 0
+            r.toolingPhaseIndex = rack
+            r.toolingRackIndex = rack
+            return r
+        }
+
+        function ops(items) { return items.map(function(i) { return i.op[0] + i.w }).join(" ") }
+
+        function test_segmentDiff() {
+            compare(ops(Geometry.segmentDiff([1, 2, 4], [1, 4, 8])), "k1 r2 k4 a8")
+            compare(ops(Geometry.segmentDiff([1, 2], [1, 2])), "k1 k2")
+            compare(Geometry.segmentDiff([1, 2], [4, 8]).length, 0)
+            compare(Geometry.segmentDiff([], [4]).length, 0)
+            compare(Geometry.missingPieces([2, 2, 4], [4, 2]).join(), "2")
+        }
+
+        function test_initialToolingRowOpensTheStack() {
+            const initial = findChild(studio, "cad-studio-tooling-initial")
+            verify(initial.visible)
+            verify(initial.info.initial)
+            compare(initial.info.punch.to, "GN88")
+            compare(ops(initial.info.punch.items), "k4 k2")   // operator view
+            verify(findChild(compact, "cad-tooling-initial").info.initial)
+            verify(!findChild(studio, "cad-tool-change-1").visible)
+            studio.selectStep(2)
+            mouseClick(initial)
+            compare(studio.step, 0)
+            verify(studio.stackOpen)
+        }
+
+        function test_toolChangeRows() {
+            state.cadBends = [tooling("A", 1, "GN88", [2, 4], 0), tooling("B", 2, "GN88", [2, 4, 8], 1),
+                              tooling("C", 3, "GN30", [2, 4], 2)]
+            wait(10)
+            const edit = findChild(studio, "cad-tool-change-1")
+            verify(edit.visible)
+            verify(!edit.profileChange)
+            compare(edit.info.punch.mode, "inline")
+            compare(ops(edit.info.punch.items), "a8 k4 k2")
+            compare(edit.info.die.mode, "unchanged")
+            compare(edit.hint, "P: ADD 8\"")
+            const swap = findChild(compact, "cad-tool-change-2")
+            verify(swap.visible)
+            verify(swap.profileChange)
+            compare(swap.info.punch.mode, "replace")
+            compare(swap.hint, "P: GN88 \u2192 GN30")
+            // The row sits between the cards without covering them.
+            const previous = findChild(studio, "cad-studio-step-0")
+            const next = findChild(studio, "cad-studio-step-1")
+            verify(edit.implicitHeight > 40)
+            compare(next.y - previous.y - previous.height, edit.implicitHeight + 12)
+            mouseClick(edit)
+            compare(studio.step, 1)
+            verify(studio.stackOpen)
+        }
+
+        function test_sameRackIsNotAChange() {
+            state.cadBends = [tooling("A", 1, "GN88", [2, 4], 0), tooling("B", 2, "GN88", [8], 0), row("C", 3)]
+            wait(10)
+            verify(!findChild(studio, "cad-tool-change-1").visible)
+        }
+
+        function test_coStationsAreInstalledPieces() {
+            const first = tooling("A", 1, "GN88", [2], 0)
+            first.toolingCoStations = [{ punchWidths: [4], punchStartIn: 10, dieWidths: [], dieStartIn: 0 }]
+            const info = Geometry.toolingRow(null, first, null)
+            compare(info.punch.count, 2)
+            compare(info.punch.total, 6)
+        }
+
+        function test_dragAcrossAToolChange() {
+            state.cadBends = [tooling("A", 1, "GN88", [2, 4], 0), tooling("B", 2, "GN88", [2, 8], 1),
+                              tooling("C", 3, "GN88", [2, 8], 1)]
+            wait(10)
+            const first = findChild(studio, "cad-studio-step-0")
+            const second = findChild(studio, "cad-studio-step-1")
+            const target = second.y - first.y + second.height / 2
+            mousePress(first, 20, 10)
+            mouseMove(first, 20, 30)
+            mouseMove(first, 20, target)
+            compare(studio.dragTo, 1)
+            mouseRelease(first, 20, target)
+            compare(ids(), "BAC")
+        }
+
         function test_stackGeometryAndMissingData() {
             const stack = Geometry.toolStack(row("A", 1), "punch")
             compare(stack.pieces.length, 2)

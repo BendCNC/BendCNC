@@ -1,0 +1,3 @@
+# Mount USB drives (backups, Java import). Only block devices behind a USB port:
+# the SD card and eMMC never match. bendcnc-usb-mount makes the remaining checks.
+ACTION!="remove", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_TYPE}=="vfat|exfat|ntfs", TAG+="systemd", ENV{SYSTEMD_WANTS}+="bendcnc-usb-mount@%k.service"

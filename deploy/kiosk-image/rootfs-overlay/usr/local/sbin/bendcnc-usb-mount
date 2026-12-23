@@ -1,0 +1,38 @@
+#!/bin/bash
+# Mount or unmount one USB partition under /media/usb-<device>, where the app
+# looks for drives. Started by bendcnc-usb-mount@.service.
+set -euo pipefail
+
+ACTION=${1:-}; NAME=${2:-}
+[[ "$ACTION" =~ ^(mount|unmount)$ && "$NAME" =~ ^[a-z0-9]+$ ]] \
+    || { echo "usage: $0 mount|unmount <block device name>" >&2; exit 64; }
+DEV=/dev/$NAME
+TARGET=/media/usb-$NAME
+
+if [[ "$ACTION" == unmount ]]; then
+    # Lazy: the drive may already be gone.
+    ! mountpoint -q "$TARGET" || umount -l "$TARGET"
+    [[ ! -d "$TARGET" ]] || rmdir "$TARGET"
+    exit 0
+fi
+
+[[ -b "$DEV" ]] || { echo "$DEV is not a block device" >&2; exit 66; }
+# Leave the whole disk alone if the system runs from it (press booted from USB).
+PARENT=$(lsblk -ndo PKNAME "$DEV" | head -n 1)
+if lsblk -nro MOUNTPOINT "/dev/${PARENT:-$NAME}" | grep -qxE '/|/boot|/data|/media/root-r[ow]'; then
+    echo "$DEV belongs to the system disk; not mounted"; exit 0
+fi
+if findmnt -rn -S "$DEV" >/dev/null; then
+    echo "$DEV is already mounted"; exit 0
+fi
+
+OPTS=nosuid,nodev,noexec,noatime,uid=1000,gid=1000,umask=022
+TYPE=$(blkid -p -s TYPE -o value "$DEV")
+mkdir -p "$TARGET"
+case "$TYPE" in
+    vfat)  mount -t vfat -o "$OPTS,utf8,flush" "$DEV" "$TARGET" ;;
+    exfat) mount -t exfat -o "$OPTS" "$DEV" "$TARGET" ;;
+    ntfs)  mount -t ntfs-3g -o "$OPTS" "$DEV" "$TARGET" ;;
+    *)     false ;;
+esac || { rmdir "$TARGET"; echo "cannot mount $DEV (${TYPE:-unknown})" >&2; exit 1; }
+echo "$DEV ($TYPE) mounted on $TARGET"

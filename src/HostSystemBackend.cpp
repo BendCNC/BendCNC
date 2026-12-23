@@ -1806,6 +1806,9 @@ QVariantList HostSystemBackend::listExternalVolumes() const
         if (!root.startsWith(QStringLiteral("/media/")) && !root.startsWith(QStringLiteral("/run/media/"))
             && !root.startsWith(QStringLiteral("/mnt/")))
             continue;
+        // overlayroot keeps its own layers there on the press; they are not drives.
+        if (root == QLatin1String("/media/root-ro") || root == QLatin1String("/media/root-rw"))
+            continue;
 #endif
         QVariantMap row;
         row.insert(QStringLiteral("root"), root);

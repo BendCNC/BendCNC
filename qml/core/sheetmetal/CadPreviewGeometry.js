@@ -271,3 +271,95 @@ function toolStack(bend, kind) {
     }
     return result
 }
+
+function keepItems(widths) {
+    return widths.map(function(w) { return { w: w, op: "keep" } })
+}
+
+// Pieces of `from` that have no equal piece in `to`; the order is ignored.
+function missingPieces(from, to) {
+    var left = to.slice()
+    return from.filter(function(w) {
+        for (var i = 0; i < left.length; ++i) {
+            if (Math.abs(left[i] - w) < 0.001) {
+                left.splice(i, 1)
+                return false
+            }
+        }
+        return true
+    })
+}
+
+// Kept, removed and added pieces in table order (longest common subsequence).
+// Empty when no piece stays in place.
+function segmentDiff(from, to) {
+    var best = []
+    function same(i, j) { return Math.abs(from[i] - to[j]) < 0.001 }
+    for (var r = 0; r <= from.length; ++r)
+        best.push(to.map(function() { return 0 }).concat([0]))
+    for (var a = from.length - 1; a >= 0; --a)
+        for (var b = to.length - 1; b >= 0; --b)
+            best[a][b] = same(a, b) ? best[a + 1][b + 1] + 1 : Math.max(best[a + 1][b], best[a][b + 1])
+    if (best[0][0] === 0)
+        return []
+    var items = [], i = 0, j = 0
+    while (i < from.length || j < to.length) {
+        if (i < from.length && j < to.length && same(i, j)) {
+            items.push({ w: from[i], op: "keep" })
+            ++i
+            ++j
+        } else if (i < from.length && (j === to.length || best[i + 1][j] >= best[i][j + 1])) {
+            items.push({ w: from[i++], op: "rem" })
+        } else {
+            items.push({ w: to[j++], op: "add" })
+        }
+    }
+    return items
+}
+
+// Tooling row of the bend sequence. change = null: initial setup of `next`.
+// Otherwise the result of AppState.toolChangeBeforeBend(), which decides if
+// there is a change; the pieces are all those installed, stations included.
+function toolingRow(prev, next, change) {
+    if (!next)
+        return null
+    function station(row) { return Math.max(0, Math.round(Number(row.toolingPhaseIndex) || 0)) + 1 }
+    function tool(kind) {
+        var die = kind === "die"
+        function widths(row) { return toolStack(row, kind).pieces.map(function(piece) { return piece.w }) }
+        function label(row) { return String((die ? row.vdie : row.punch) || "-") }
+        function fullName(row) { return String((die ? row.dieName : row.punchName) || label(row)) }
+        var to = widths(next)
+        var result = { kind: "none", mode: change ? "unchanged" : "initial", from: "", to: label(next),
+                       items: keepItems(to), oldItems: [], newItems: [], removed: [], added: [],
+                       total: to.reduce(function(sum, w) { return sum + w }, 0), count: to.length }
+        if (!change)
+            return result
+        var from = widths(prev)
+        result.from = label(prev)
+        result.removed = missingPieces(from, to)
+        result.added = missingPieces(to, from)
+        result.kind = die ? change.dieKind : change.punchKind
+        if (result.kind === "none" && result.removed.length + result.added.length > 0)
+            result.kind = "segments"
+        if (result.kind === "none")
+            return result
+        // Two tools can share the short label (same V opening).
+        if (result.kind === "profile" && result.from === result.to) {
+            result.from = fullName(prev)
+            result.to = fullName(next)
+        }
+        var items = result.kind === "profile" ? [] : segmentDiff(from, to)
+        result.mode = items.length > 0 ? "inline" : "replace"
+        result.items = items
+        if (items.length === 0) {
+            result.oldItems = from.map(function(w) { return { w: w, op: "rem" } })
+            result.newItems = to.map(function(w) { return { w: w, op: "add" } })
+        }
+        return result
+    }
+    var punch = tool("punch"), dieTool = tool("die")
+    return { initial: !change, title: change ? change.title : "", station: station(next),
+             fromStation: change ? station(prev) : 0, punch: punch, die: dieTool,
+             profileChange: punch.kind === "profile" || dieTool.kind === "profile" }
+}

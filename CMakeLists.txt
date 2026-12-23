@@ -233,6 +233,7 @@ qt_add_qml_module(prototype
         qml/views/panels/V11Delem2DWizard.qml
         qml/views/panels/CadStudioView.qml
         qml/views/panels/CadToolStackBar.qml
+        qml/views/panels/CadToolingRow.qml
         qml/views/panels/ThcLiveTuningPreview.qml
     RESOURCES
         # JS engine modules are imported via relative paths (import "core/.../X.js")

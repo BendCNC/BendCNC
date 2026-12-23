@@ -222,6 +222,14 @@ Rectangle {
     function changeBefore(index) {
         return appState ? appState.toolChangeBeforeBend(rows, index) : null
     }
+    // Initial tooling for index 0, otherwise what changes before that bend.
+    function toolingBefore(index) {
+        return Geometry.toolingRow(rows[index - 1], rows[index], changeBefore(index))
+    }
+    function openStack(index) {
+        selectStep(index)
+        stackOpen = true
+    }
 
     // Matched by id, never by position: the sequence can be reordered.
     function isActiveLine(line) { return Geometry.edgeMatches(line.edge, Geometry.rowBendId(bend)) }
@@ -258,7 +266,7 @@ Rectangle {
         moveRow(from, to)
     }
 
-    // Row under y; rows with a tool change strip are taller.
+    // Card under y; tooling rows between the cards are not drop targets.
     function slotAt(column, y) {
         var slot = 0
         for (var i = 0; i < column.children.length; ++i) {
@@ -293,32 +301,6 @@ Rectangle {
                 font.bold: true
                 font.pixelSize: modelData.size
             }
-        }
-    }
-
-    component ToolChangeStrip: Rectangle {
-        property var change: null
-        visible: change !== null
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.top
-        anchors.bottomMargin: 3
-        height: 20
-        radius: 4
-        color: "#FFFBEB"
-        border.color: "#F59E0B"
-        border.width: 1
-        Text {
-            anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            verticalAlignment: Text.AlignVCenter
-            renderType: Text.NativeRendering
-            text: parent.change ? "\u21C4 " + parent.change.title + " \u00B7 " + parent.change.summary : ""
-            color: "#92400E"
-            font.bold: true
-            font.pixelSize: 10
-            elide: Text.ElideRight
         }
     }
 
@@ -1078,10 +1060,30 @@ Rectangle {
                             interactive: studio.dragFrom < 0 && contentHeight > height
                             clip: true
 
+                            Rectangle {
+                                parent: compactSeqFlick
+                                visible: compactSeqFlick.contentHeight > compactSeqFlick.height + 2
+                                x: compactSeqFlick.width - 3
+                                y: compactSeqFlick.visibleArea.yPosition * compactSeqFlick.height
+                                width: 3
+                                height: Math.max(24, compactSeqFlick.visibleArea.heightRatio * compactSeqFlick.height)
+                                radius: 1.5
+                                color: "#94A3B8"
+                            }
+
                             ColumnLayout {
                                 id: compactSeqCol
                                 width: parent.width
                                 spacing: 5
+
+                                CadToolingRow {
+                                    objectName: "cad-tooling-initial"
+                                    Layout.fillWidth: true
+                                    compact: false
+                                    metric: studio.metric
+                                    info: studio.toolingBefore(0)
+                                    onClicked: studio.openStack(0)
+                                }
 
                                 Repeater {
                                     model: studio.rows.length
@@ -1092,7 +1094,7 @@ Rectangle {
                                         readonly property var row: studio.rows[index] || null
                                         readonly property var change: studio.changeBefore(index)
                                         function finishDragReorder() { studio.finishDrag() }
-                                        Layout.topMargin: change ? 23 : 0
+                                        Layout.topMargin: change ? cRowTooling.implicitHeight + 5 : 0
                                         readonly property var bObj: studio.bends[index] || studio.emptyBend
                                         readonly property bool sel: studio.selectedStepIndex === index
                                         readonly property bool isDraggingMe: studio.dragFrom === index
@@ -1108,7 +1110,18 @@ Rectangle {
                                                     : (statusInfo.kind === "error" ? "#EF4444" : (sel ? "#2D83B2" : "#CBD5E1"))
                                         border.width: (sel || isDraggingMe) ? 2 : 1
 
-                                        ToolChangeStrip { change: cRow.change }
+                                        CadToolingRow {
+                                            id: cRowTooling
+                                            objectName: "cad-tool-change-" + cRow.index
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.bottom: parent.top
+                                            anchors.bottomMargin: 5
+                                            compact: false
+                                            metric: studio.metric
+                                            info: cRow.change ? studio.toolingBefore(cRow.index) : null
+                                            onClicked: studio.openStack(cRow.index)
+                                        }
 
                                         // Drop Insertion Indicator Line
                                         Rectangle {
@@ -2587,10 +2600,30 @@ Rectangle {
                             interactive: studio.dragFrom < 0 && contentHeight > height
                             clip: true
 
+                            Rectangle {
+                                parent: rightSeqFlick
+                                visible: rightSeqFlick.contentHeight > rightSeqFlick.height + 2
+                                x: rightSeqFlick.width - 3
+                                y: rightSeqFlick.visibleArea.yPosition * rightSeqFlick.height
+                                width: 3
+                                height: Math.max(24, rightSeqFlick.visibleArea.heightRatio * rightSeqFlick.height)
+                                radius: 1.5
+                                color: "#94A3B8"
+                            }
+
                             ColumnLayout {
                                 id: rightSeqCol
                                 width: parent.width
                                 spacing: 6
+
+                                CadToolingRow {
+                                    objectName: "cad-studio-tooling-initial"
+                                    Layout.fillWidth: true
+                                    compact: true
+                                    metric: studio.metric
+                                    info: studio.toolingBefore(0)
+                                    onClicked: studio.openStack(0)
+                                }
 
                                 Repeater {
                                     model: studio.rows.length
@@ -2600,7 +2633,7 @@ Rectangle {
                                         required property int index
                                         readonly property var row: studio.rows[index] || null
                                         readonly property var change: studio.changeBefore(index)
-                                        Layout.topMargin: change ? 23 : 0
+                                        Layout.topMargin: change ? rCardTooling.implicitHeight + 6 : 0
                                         readonly property var bObj: studio.bends[index] || studio.emptyBend
                                         readonly property bool sel: studio.selectedStepIndex === index
                                         readonly property bool isDraggingMe: studio.dragFrom === index
@@ -2614,7 +2647,18 @@ Rectangle {
                                         border.color: isDraggingMe ? "#38BDF8" : (sInfo.kind === "error" ? "#EF4444" : (sel ? "#2D83B2" : "#CBD5E1"))
                                         border.width: (sel || isDraggingMe) ? 2 : 1
 
-                                        ToolChangeStrip { change: rCard.change }
+                                        CadToolingRow {
+                                            id: rCardTooling
+                                            objectName: "cad-tool-change-" + rCard.index
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.bottom: parent.top
+                                            anchors.bottomMargin: 6
+                                            compact: true
+                                            metric: studio.metric
+                                            info: rCard.change ? studio.toolingBefore(rCard.index) : null
+                                            onClicked: studio.openStack(rCard.index)
+                                        }
 
                                         Rectangle {
                                             visible: rCard.isDropTarget

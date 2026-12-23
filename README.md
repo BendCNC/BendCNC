@@ -84,7 +84,8 @@ programming and simulation, and on Android tablets connected to the controller o
   orientation and gauging. Search, new folder and rename open the on-screen keyboard.
 - **Import from the Java app** — Backup & Restore > **IMPORT FROM JAVA APP** reads a Java
   BendControl backup (`B<date><name>.zip`) and lets you pick programs, punches, dies, materials and
-  single bends. Backups are listed from this computer and from USB drives. The import only adds
+  single bends. Backups are listed from this computer and from USB drives; the press mounts FAT32, exFAT and
+  NTFS drives by itself (older SD cards need one step, see `deploy/README.md`). The import only adds
   records (programs go to the "Java import" folder, repeated names get a number) and saves a backup
   first. A tool or material that differs is only changed if you tick it. The Java backup has no
   machine settings or calibration. Positions are recalculated here, so check each program before

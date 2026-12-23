@@ -1420,6 +1420,20 @@ Item {
             target: backupPopup.host
             function onBackupsChanged() { if (backupPopup.visible) backupPopup.refresh() }
         }
+        // Show a USB drive that is plugged in or removed while the window is open.
+        function checkVolumes() {
+            if (!host || JSON.stringify(host.listExternalVolumes()) === JSON.stringify(volumes))
+                return
+            refresh()
+            if (showJavaImport && javaWizard.step === 0)
+                javaWizard.start()
+        }
+        Timer {
+            interval: 2000
+            repeat: true
+            running: backupPopup.visible && backupPopup.host !== null
+            onTriggered: backupPopup.checkVolumes()
+        }
 
         ColumnLayout {
             anchors.fill: parent
