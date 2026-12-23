@@ -115,6 +115,54 @@ Item {
             compare(parts.detail, data.detail)
         }
 
+        function test_bend_label_strips_redundant_program_name() {
+            state.setProgramsFromStorage([
+                {
+                    id: "dup",
+                    name: "HESP 18ga 12kw-15kWH (v8~recovered) - 8s linear bank v9",
+                    bends: [
+                        bend("HESP 18ga 12kw-15kWH (v8~recovered) - 8s linear bank v9-#1", 90),
+                        bend("HESP 18ga 12kw-15kWH (v8~recovered) - 8s linear bank v9-#2", 90),
+                        bend("HESP 18ga 12kw-15kWH (v8~recovered) - 8s linear bank v9 - Return Lip", 90)
+                    ]
+                }
+            ], [], [], [], {})
+            state.selectProgram(0)
+            compare(list().bendLabel(state.programBends[0]), "")
+            compare(list().bendLabel(state.programBends[1]), "")
+            compare(list().bendLabel(state.programBends[2]), "Return Lip")
+        }
+
+        function test_bend_label_keeps_real_names_data() {
+            return [ { tag: "shared first word", names: ["Left Flange", "Left Lip"], labels: ["Left Flange", "Left Lip"] },
+                     { tag: "same name", names: ["Flange", "Flange"], labels: ["Flange", "Flange"] },
+                     { tag: "other program name", names: ["Old box-#1", "Old box-#2", "Old box-#10"], labels: ["", "", ""] },
+                     { tag: "generic", names: ["Bend 1", "Bend 2"], labels: ["", ""] } ]
+        }
+        function test_bend_label_keeps_real_names(data) {
+            state.setProgramsFromStorage([{ id: "names", name: "Tray", bends: data.names.map(function(name, i) {
+                var item = bend("n" + i, 90)
+                item.name = name
+                return item
+            }) }], [], [], [], {})
+            state.selectProgram(0)
+            compare(state.programBends.map(function(b) { return list().bendLabel(b) }).join("|"), data.labels.join("|"))
+        }
+
+        function test_machine_load_is_not_capped() {
+            compare(list().machineLoadText(12.5), "50% OF 25T")
+            compare(list().machineLoadText(30), "120% OF 25T")
+        }
+
+        function test_bend_width_units() {
+            compare(list().bendWidthText({ bendWidth: 4 }), "4.000\"")
+            compare(list().bendWidthText({}), "")
+            state.metricUnits = true
+            var shown = list().bendWidthText({ bendWidth: 4 })
+            state.metricUnits = false
+            compare(shown, "10.16 cm")
+        }
+
         function test_delete_asks_first() {
             tryVerify(function() { return findChild(list(), "program-bend-delete-0") !== null })
             mouseClick(findChild(list(), "program-bend-delete-0"))

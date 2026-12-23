@@ -11,6 +11,7 @@ import "core/Units.js" as Units
 Rectangle {
     id: root
     property var bends: []
+    property string programName: ""
     property int selectedIndex: -1
     property bool metric: false
     property bool locked: false
@@ -24,6 +25,14 @@ Rectangle {
     readonly property var selBend: (bends && bends.length > 0) ? (bends[safeIdx] || ({})) : ({})
     readonly property real selCompNum: numericValue(selBend.compensation, 0.0)
     readonly property real selTonsNum: numericValue(selBend.tonnage, 0.0)
+    readonly property string selWidthText: bendWidthText(selBend)
+    readonly property real maxProgramTons: {
+        var list = bends || []
+        var peak = 0
+        for (var i = 0; i < list.length; ++i)
+            peak = Math.max(peak, numericValue(list[i] && list[i].tonnage, 0))
+        return peak
+    }
 
     // Same limits as the CAD checks in AppState: one ram, whole machine.
     readonly property real ramTons: 12.5
@@ -31,8 +40,9 @@ Rectangle {
     readonly property int maxStepDots: 8
     readonly property int firstStepDot: Math.max(0, Math.min(safeIdx - 4, (bends ? bends.length : 0) - maxStepDots))
 
-    readonly property int rowHeight: 66
-    readonly property int rowSpacing: 6
+    readonly property int headerHeight: 38
+    readonly property int rowHeight: 64
+    readonly property int rowSpacing: 5
     readonly property int rowPitch: rowHeight + rowSpacing
 
     color: "#E5E7EB"
@@ -98,23 +108,97 @@ Rectangle {
         return match ? { title: match[1], detail: match[2] || match[3] } : { title: full, detail: "" }
     }
 
+    // Common redundant prefix shared across all bends in a program (e.g. "ProgName-#1".."ProgName-#4").
+    readonly property string sharedBendPrefix: {
+        var list = bends || []
+        if (list.length < 2)
+            return ""
+        var first = textValue(list[0] && list[0].name, "").trim()
+        if (first.length === 0)
+            return ""
+        var prefix = first
+        for (var i = 1; i < list.length; ++i) {
+            var cur = textValue(list[i] && list[i].name, "").trim()
+            var k = 0
+            var limit = Math.min(prefix.length, cur.length)
+            while (k < limit && prefix.charAt(k).toLowerCase() === cur.charAt(k).toLowerCase())
+                ++k
+            prefix = prefix.substring(0, k)
+            if (prefix.length === 0)
+                return ""
+        }
+        // Trim trailing digits/hash so "#1" vs "#10" still strips cleanly before the separator.
+        var cut = prefix.replace(/#?\d*$/, "")
+        var m = /^(.*?)[\s\-–—:_/]+$/.exec(cut)
+        return m ? m[1].trim() : (prefix.length === first.length ? first : "")
+    }
+
+    // Returns only a genuinely distinctive bend label; strips the program name / repeated
+    // prefix and hides purely generic step markers ("#1", "Bend 1", "B1") already shown in badges.
+    function bendLabel(bend) {
+        var raw = textValue(bend && bend.name, "").trim()
+        if (raw.length === 0)
+            return ""
+        var out = raw
+        var prog = String(programName || "").trim()
+        if (prog.length > 0 && out.toLowerCase().indexOf(prog.toLowerCase()) === 0) {
+            var afterProg = out.substring(prog.length)
+            if (afterProg.length === 0 || /^[\s\-–—:_/]/.test(afterProg))
+                out = afterProg.replace(/^[\s\-–—:_/]+/, "").trim()
+        }
+        if (out === raw && sharedBendPrefix.length > 0
+                && out.toLowerCase().indexOf(sharedBendPrefix.toLowerCase()) === 0) {
+            // Only a step marker may follow; "Left Flange"/"Left Lip" keep their full names.
+            var afterShared = out.substring(sharedBendPrefix.length)
+            if (/^[\s\-–—:_/]/.test(afterShared)
+                    && isStepMarker(afterShared.replace(/^[\s\-–—:_/]+/, "").trim()))
+                return ""
+        }
+        return out.length === 0 || isStepMarker(out) ? "" : out
+    }
+
+    function isStepMarker(text) {
+        return /^(?:(?:bend|step)\s*)?#?\d+$/i.test(text) || /^b\d+$/i.test(text)
+    }
+
+    function bendWidthText(bend) {
+        var w = numericValue(bend && (bend.bendWidth !== undefined ? bend.bendWidth : bend.width), NaN)
+        if (!isFinite(w) || w <= 0)
+            return ""
+        if (metric)
+            return Units.lenText(w.toFixed(4), true)
+        return w.toFixed(w >= 10 ? 2 : 3) + "\""
+    }
+
+    // Not capped: an overload must read above 100%.
+    function machineLoadText(tons) {
+        return qsTr("%1% OF %2T").arg(Math.round(tons / machineTons * 100)).arg(machineTons.toFixed(0))
+    }
+
+    function compactLenText(value) {
+        var num = lenNum(value)
+        return metric ? (num + " " + lenUnit(value)) : (num + "\"")
+    }
+
     component InfoTile: Rectangle {
         id: tile
         property string caption: ""
         property string title: ""
         property string detail: ""
         Layout.fillWidth: true
+        Layout.fillHeight: true
         Layout.preferredWidth: 1
-        Layout.preferredHeight: 46
+        Layout.minimumHeight: 48
+        Layout.preferredHeight: 54
         radius: 6
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: 9
-            anchors.rightMargin: 9
-            anchors.topMargin: 5
-            anchors.bottomMargin: 5
-            spacing: 0
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            anchors.topMargin: 6
+            anchors.bottomMargin: 6
+            spacing: 1
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
@@ -122,15 +206,18 @@ Rectangle {
                     renderType: Text.NativeRendering
                     text: tile.caption
                     color: "#FFFFFF"
+                    opacity: 0.88
                     font.family: "Segoe UI"
                     font.bold: true
                     font.pixelSize: 9
+                    font.letterSpacing: 0.4
                 }
                 Text {
                     Layout.fillWidth: true
                     renderType: Text.NativeRendering
                     text: tile.detail
                     color: "#FFFFFF"
+                    opacity: 0.92
                     font.family: "Consolas"
                     font.bold: true
                     font.pixelSize: 10
@@ -140,12 +227,14 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true
+                Layout.fillHeight: true
+                verticalAlignment: Text.AlignVCenter
                 renderType: Text.NativeRendering
                 text: tile.title
                 color: "#FFFFFF"
                 font.family: "Segoe UI"
                 font.bold: true
-                font.pixelSize: 15
+                font.pixelSize: 16
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 10
                 elide: Text.ElideRight
@@ -236,15 +325,15 @@ Rectangle {
     // =========================================================================
     RowLayout {
         anchors.fill: parent
-        anchors.margins: 8
-        spacing: 8
+        anchors.margins: 6
+        spacing: 6
         visible: seqLv.count > 0
 
         // ---------------------------------------------------------------------
         // LEFT PANE: COMPACT BEND SEQUENCE RAIL
         // ---------------------------------------------------------------------
         Rectangle {
-            Layout.preferredWidth: Math.min(354, Math.max(268, Math.round((root.width - 24) * 0.425)))
+            Layout.preferredWidth: Math.min(298, Math.max(256, Math.round((root.width - 18) * 0.355)))
             Layout.fillHeight: true
             radius: 8
             color: "#FFFFFF"
@@ -258,13 +347,13 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
+                    Layout.preferredHeight: root.headerHeight
                     color: "#1E232A"
                     topLeftRadius: 8
                     topRightRadius: 8
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 10
+                        anchors.leftMargin: 12
                         anchors.rightMargin: 10
                         spacing: 6
                         Text {
@@ -277,8 +366,8 @@ Rectangle {
                             font.letterSpacing: 0.4
                         }
                         Rectangle {
-                            Layout.preferredHeight: 18
-                            implicitWidth: cntT.implicitWidth + 10
+                            Layout.preferredHeight: 20
+                            implicitWidth: cntT.implicitWidth + 12
                             radius: 4
                             color: "#2D83B2"
                             Text {
@@ -309,10 +398,10 @@ Rectangle {
                     objectName: "program-bend-list-view"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    topMargin: 7
-                    bottomMargin: 7
-                    leftMargin: 7
-                    rightMargin: 7
+                    topMargin: 6
+                    bottomMargin: 6
+                    leftMargin: 6
+                    rightMargin: 6
                     spacing: root.rowSpacing
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
@@ -323,10 +412,10 @@ Rectangle {
 
                     ScrollBar.vertical: ScrollBar {
                         visible: seqLv.contentHeight > seqLv.height
-                        width: 7
+                        width: 6
                         background: Item {}
                         contentItem: Rectangle {
-                            radius: 4
+                            radius: 3
                             color: "#94A3B8"
                         }
                     }
@@ -339,7 +428,7 @@ Rectangle {
                         readonly property bool isDrop: seqLv.dragFrom >= 0
                             && seqLv.dragTo === index
                             && seqLv.dragFrom !== index
-                        width: seqLv.width - 14 - (seqLv.contentHeight > seqLv.height ? 9 : 0)
+                        width: seqLv.width - 12 - (seqLv.contentHeight > seqLv.height ? 8 : 0)
                         height: root.rowHeight
                         z: sh.pressed ? 20 : 1
 
@@ -379,30 +468,30 @@ Rectangle {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 8
-                                anchors.rightMargin: 7
-                                spacing: 6
+                                anchors.leftMargin: 6
+                                anchors.rightMargin: 6
+                                spacing: 5
 
                                 // Drag Grip + Step Badge
                                 Item {
-                                    Layout.preferredWidth: 44
+                                    Layout.preferredWidth: 38
                                     Layout.fillHeight: true
                                     RowLayout {
                                         anchors.centerIn: parent
-                                        spacing: 4
+                                        spacing: 3
                                         Grid {
                                             columns: 2
                                             spacing: 2
                                             opacity: root.locked ? 0.22 : 0.85
                                             Repeater {
                                                 model: 6
-                                                Rectangle { width: 4; height: 4; radius: 2; color: "#94A3B8" }
+                                                Rectangle { width: 3; height: 3; radius: 2; color: "#94A3B8" }
                                             }
                                         }
                                         Rectangle {
-                                            Layout.preferredWidth: 26
-                                            Layout.preferredHeight: 26
-                                            radius: 13
+                                            Layout.preferredWidth: 24
+                                            Layout.preferredHeight: 24
+                                            radius: 12
                                             color: sr.sel ? "#2D83B2" : "#1E293B"
                                             Text {
                                                 anchors.centerIn: parent
@@ -458,36 +547,78 @@ Rectangle {
 
                                 // Angle
                                 Text {
-                                    Layout.preferredWidth: 54
+                                    Layout.preferredWidth: 48
                                     renderType: Text.NativeRendering
                                     text: root.textValue(sr.bend.angle, "90.0") + "\u00B0"
                                     color: sr.sel ? "#0369A1" : "#0F172A"
                                     font.family: "Consolas"
                                     font.bold: true
-                                    font.pixelSize: 16
+                                    font.pixelSize: 15
                                 }
 
-                                // Name + Compact X & Tonnage
+                                // Distinct Custom Label (only if not redundant) OR Clean CNC Telemetry (X / R / Tonnage)
                                 ColumnLayout {
+                                    id: cardMeta
+                                    readonly property string customLabel: root.bendLabel(sr.bend)
+                                    readonly property real rNum: root.numericValue(sr.bend.r, 0.0)
                                     Layout.fillWidth: true
-                                    spacing: 2
+                                    spacing: 3
+
+                                    // Line 1: Custom label when unique, otherwise primary Backgauge X readout
                                     Text {
+                                        visible: cardMeta.customLabel.length > 0
                                         Layout.fillWidth: true
                                         renderType: Text.NativeRendering
-                                        text: root.textValue(sr.bend.name, "Bend")
+                                        text: cardMeta.customLabel
                                         color: "#0F172A"
                                         font.family: "Segoe UI"
                                         font.bold: true
                                         font.pixelSize: 12
                                         elide: Text.ElideRight
                                     }
+
+                                    RowLayout {
+                                        visible: cardMeta.customLabel.length === 0
+                                        Layout.fillWidth: true
+                                        spacing: 5
+                                        Rectangle {
+                                            Layout.preferredWidth: 16
+                                            Layout.preferredHeight: 16
+                                            radius: 3
+                                            color: "#1E293B"
+                                            Text {
+                                                anchors.centerIn: parent
+                                                renderType: Text.NativeRendering
+                                                text: "X"
+                                                color: "#FFFFFF"
+                                                font.family: "Segoe UI"
+                                                font.bold: true
+                                                font.pixelSize: 9
+                                            }
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            renderType: Text.NativeRendering
+                                            text: root.compactLenText(sr.bend.x)
+                                            color: "#0F172A"
+                                            font.family: "Consolas"
+                                            font.bold: true
+                                            font.pixelSize: 12
+                                            elide: Text.ElideRight
+                                        }
+                                    }
+
+                                    // Line 2: Secondary axis + tonnage
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 5
                                         Text {
                                             renderType: Text.NativeRendering
-                                            text: "X " + root.lenNum(sr.bend.x) + (root.metric ? " " + root.lenUnit(sr.bend.x) : "")
-                                            color: "#334155"
+                                            text: cardMeta.customLabel.length > 0
+                                                ? ("X " + root.compactLenText(sr.bend.x))
+                                                : ("R " + root.compactLenText(sr.bend.r))
+                                            color: (cardMeta.customLabel.length === 0 && Math.abs(cardMeta.rNum) > 0.0005)
+                                                ? "#0369A1" : "#475569"
                                             font.family: "Consolas"
                                             font.bold: true
                                             font.pixelSize: 10
@@ -499,12 +630,14 @@ Rectangle {
                                             font.pixelSize: 10
                                         }
                                         Text {
+                                            Layout.fillWidth: true
                                             renderType: Text.NativeRendering
                                             text: root.textValue(sr.bend.tonnage, "0.0") + " T"
                                             color: root.tonnageColor(sr.bend.tonnage)
                                             font.family: "Consolas"
                                             font.bold: true
                                             font.pixelSize: 10
+                                            elide: Text.ElideRight
                                         }
                                     }
                                 }
@@ -535,6 +668,45 @@ Rectangle {
                         }
                     }
                 }
+
+                // Compact Sequence Summary Footer (anchors rail cleanly with zero dead void)
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 28
+                    color: "#F8FAFC"
+                    bottomLeftRadius: 8
+                    bottomRightRadius: 8
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 1
+                        color: "#E2E8F0"
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 6
+                        Text {
+                            renderType: Text.NativeRendering
+                            text: qsTr("%1 BENDS").arg(seqLv.count)
+                            color: "#475569"
+                            font.family: "Consolas"
+                            font.bold: true
+                            font.pixelSize: 10
+                        }
+                        Item { Layout.fillWidth: true }
+                        Text {
+                            renderType: Text.NativeRendering
+                            text: qsTr("PEAK %1 T").arg(root.maxProgramTons.toFixed(2))
+                            color: root.tonnageColor(root.maxProgramTons)
+                            font.family: "Consolas"
+                            font.bold: true
+                            font.pixelSize: 10
+                        }
+                    }
+                }
             }
         }
 
@@ -557,19 +729,19 @@ Rectangle {
                 // Dark Precision Header with Step Progress Dots
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 44
+                    Layout.preferredHeight: root.headerHeight
                     color: "#1E232A"
                     topLeftRadius: 8
                     topRightRadius: 8
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 14
+                        anchors.leftMargin: 12
                         anchors.rightMargin: 12
                         spacing: 8
                         Rectangle {
-                            Layout.preferredHeight: 24
-                            implicitWidth: stepPillTxt.implicitWidth + 14
-                            radius: 5
+                            Layout.preferredHeight: 22
+                            implicitWidth: stepPillTxt.implicitWidth + 12
+                            radius: 4
                             color: "#2D83B2"
                             Text {
                                 id: stepPillTxt
@@ -583,13 +755,16 @@ Rectangle {
                             }
                         }
                         Text {
+                            readonly property string selLabel: root.bendLabel(root.selBend)
                             Layout.fillWidth: true
                             renderType: Text.NativeRendering
-                            text: root.textValue(root.selBend.name, "Bend")
-                            color: "#FFFFFF"
-                            font.family: "Segoe UI"
+                            text: selLabel.length > 0
+                                ? selLabel
+                                : (qsTr("OF %1").arg(seqLv.count) + "  \u00B7  " + qsTr("BEND PARAMETERS"))
+                            color: selLabel.length > 0 ? "#FFFFFF" : "#CBD5E1"
+                            font.family: selLabel.length > 0 ? "Segoe UI" : "Consolas"
                             font.bold: true
-                            font.pixelSize: 14
+                            font.pixelSize: selLabel.length > 0 ? 14 : 12
                             elide: Text.ElideRight
                         }
                         Row {
@@ -612,25 +787,28 @@ Rectangle {
                 ColumnLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.margins: 12
-                    spacing: 10
+                    Layout.margins: 10
+                    spacing: 8
 
-                    // 3-Column Wide Top KPI Band (Angle | Ram Load | BG Speed)
+                    // Full-Width Top KPI Band (Angle | Bend Width | Ram Load | BG Speed)
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 8
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 78
+                        Layout.preferredHeight: 88
+                        spacing: 7
 
                         Rectangle {
                             Layout.fillWidth: true
+                            Layout.fillHeight: true
                             Layout.preferredWidth: 1.25
-                            Layout.preferredHeight: 74
                             radius: 7
                             color: "#F0F9FF"
                             border.color: "#7DD3FC"
                             border.width: 1
                             ColumnLayout {
                                 anchors.centerIn: parent
-                                spacing: 1
+                                spacing: 2
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     renderType: Text.NativeRendering
@@ -639,6 +817,7 @@ Rectangle {
                                     font.family: "Segoe UI"
                                     font.bold: true
                                     font.pixelSize: 9
+                                    font.letterSpacing: 0.3
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
@@ -647,7 +826,7 @@ Rectangle {
                                     color: "#0F172A"
                                     font.family: "Consolas"
                                     font.bold: true
-                                    font.pixelSize: 25
+                                    font.pixelSize: 26
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
@@ -663,16 +842,62 @@ Rectangle {
                         }
 
                         Rectangle {
+                            visible: root.selWidthText.length > 0
                             Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: 0.98
+                            radius: 7
+                            color: "#F8FAFC"
+                            border.color: "#CBD5E1"
+                            border.width: 1
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                spacing: 2
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    renderType: Text.NativeRendering
+                                    text: qsTr("BEND WIDTH")
+                                    color: "#475569"
+                                    font.family: "Segoe UI"
+                                    font.bold: true
+                                    font.pixelSize: 9
+                                    font.letterSpacing: 0.3
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    renderType: Text.NativeRendering
+                                    text: root.selWidthText
+                                    color: "#0F172A"
+                                    font.family: "Consolas"
+                                    font.bold: true
+                                    font.pixelSize: 21
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    renderType: Text.NativeRendering
+                                    text: qsTr("LENGTH")
+                                    color: "#64748B"
+                                    font.family: "Segoe UI"
+                                    font.bold: true
+                                    font.pixelSize: 9
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
                             Layout.preferredWidth: 1.15
-                            Layout.preferredHeight: 74
                             radius: 7
                             color: ["#F8FAFC", "#FFFBEB", "#FEF2F2"][root.tonnageLevel(root.selTonsNum)]
                             border.color: ["#CBD5E1", "#FCD34D", "#FCA5A5"][root.tonnageLevel(root.selTonsNum)]
                             border.width: 1
                             ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 8
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 8
+                                anchors.bottomMargin: 8
                                 spacing: 3
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
@@ -682,6 +907,7 @@ Rectangle {
                                     font.family: "Segoe UI"
                                     font.bold: true
                                     font.pixelSize: 9
+                                    font.letterSpacing: 0.3
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
@@ -690,7 +916,7 @@ Rectangle {
                                     color: root.tonnageColor(root.selTonsNum)
                                     font.family: "Consolas"
                                     font.bold: true
-                                    font.pixelSize: 20
+                                    font.pixelSize: 21
                                 }
                                 Rectangle {
                                     Layout.fillWidth: true
@@ -704,20 +930,29 @@ Rectangle {
                                         color: root.tonnageColor(root.selTonsNum)
                                     }
                                 }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    renderType: Text.NativeRendering
+                                    text: root.machineLoadText(root.selTonsNum)
+                                    color: "#64748B"
+                                    font.family: "Consolas"
+                                    font.bold: true
+                                    font.pixelSize: 9
+                                }
                             }
                         }
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredWidth: 0.9
-                            Layout.preferredHeight: 74
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: 0.85
                             radius: 7
                             color: "#F8FAFC"
                             border.color: "#CBD5E1"
                             border.width: 1
                             ColumnLayout {
                                 anchors.centerIn: parent
-                                spacing: 1
+                                spacing: 2
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     renderType: Text.NativeRendering
@@ -726,6 +961,7 @@ Rectangle {
                                     font.family: "Segoe UI"
                                     font.bold: true
                                     font.pixelSize: 9
+                                    font.letterSpacing: 0.3
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
@@ -749,27 +985,31 @@ Rectangle {
                         }
                     }
 
-                    // Tooling and material, two solid tiles per row
+                    // Tooling and material, two solid tiles per row (fills available height cleanly)
                     ColumnLayout {
                         id: setupGrid
                         readonly property var punch: root.nameParts(root.selBend.punch, "Punch")
                         readonly property var die: root.nameParts(root.selBend.die, "Die")
                         readonly property var material: root.nameParts(root.selBend.material, "Material")
                         Layout.fillWidth: true
-                        spacing: 5
+                        Layout.fillHeight: true
+                        Layout.preferredHeight: 116
+                        spacing: 6
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 5
+                            Layout.fillHeight: true
+                            spacing: 6
                             InfoTile { caption: qsTr("PUNCH"); title: setupGrid.punch.title; detail: setupGrid.punch.detail; color: "#B91C1C" }
                             InfoTile { caption: qsTr("DIE"); title: setupGrid.die.title; detail: setupGrid.die.detail; color: "#2D83B2" }
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 5
+                            Layout.fillHeight: true
+                            spacing: 6
                             InfoTile { caption: qsTr("MATERIAL"); title: setupGrid.material.title; detail: setupGrid.material.detail; color: "#15803D" }
                             InfoTile {
                                 Layout.fillWidth: false
-                                Layout.preferredWidth: 104
+                                Layout.preferredWidth: 118
                                 caption: qsTr("THICKNESS")
                                 title: root.thickText(root.selBend.thickness)
                                 color: "#1E293B"
@@ -780,7 +1020,9 @@ Rectangle {
                     // Large Backgauge Finger Lower Edge X & R DRO
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 76
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 74
+                        Layout.preferredHeight: 84
                         radius: 7
                         color: "#F8FAFC"
                         border.color: "#CBD5E1"
@@ -792,7 +1034,7 @@ Rectangle {
                             spacing: 0
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 20
+                                Layout.preferredHeight: 22
                                 color: "#1E293B"
                                 topLeftRadius: 7
                                 topRightRadius: 7
@@ -820,8 +1062,8 @@ Rectangle {
                                     spacing: 8
                                     Item { Layout.fillWidth: true }
                                     Rectangle {
-                                        Layout.preferredWidth: 26
-                                        Layout.preferredHeight: 26
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
                                         radius: 5
                                         color: "#1E293B"
                                         Text {
@@ -830,7 +1072,7 @@ Rectangle {
                                             text: "X"
                                             color: "#FFFFFF"
                                             font.bold: true
-                                            font.pixelSize: 13
+                                            font.pixelSize: 14
                                         }
                                     }
                                     Text {
@@ -839,7 +1081,7 @@ Rectangle {
                                         color: "#0F172A"
                                         font.family: "Consolas"
                                         font.bold: true
-                                        font.pixelSize: 18
+                                        font.pixelSize: 20
                                     }
                                     Item { Layout.fillWidth: true }
                                 }
@@ -860,8 +1102,8 @@ Rectangle {
                                     spacing: 8
                                     Item { Layout.fillWidth: true }
                                     Rectangle {
-                                        Layout.preferredWidth: 26
-                                        Layout.preferredHeight: 26
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
                                         radius: 5
                                         color: "#2D83B2"
                                         Text {
@@ -870,7 +1112,7 @@ Rectangle {
                                             text: "R"
                                             color: "#FFFFFF"
                                             font.bold: true
-                                            font.pixelSize: 13
+                                            font.pixelSize: 14
                                         }
                                     }
                                     Text {
@@ -879,7 +1121,7 @@ Rectangle {
                                         color: "#0369A1"
                                         font.family: "Consolas"
                                         font.bold: true
-                                        font.pixelSize: 18
+                                        font.pixelSize: 20
                                     }
                                     Item { Layout.fillWidth: true }
                                 }
@@ -887,15 +1129,13 @@ Rectangle {
                         }
                     }
 
-                    Item { Layout.fillHeight: true }
-
                     // Touch-Friendly Action Footer
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 8
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 36
+                            Layout.preferredHeight: 40
                             radius: 6
                             color: root.locked ? "#94A3B8" : (dashEditMa.pressed ? "#075985" : (dashEditMa.containsMouse ? "#0369A1" : "#2D83B2"))
                             opacity: root.locked ? 0.5 : 1.0
@@ -903,8 +1143,8 @@ Rectangle {
                                 anchors.centerIn: parent
                                 spacing: 7
                                 Image {
-                                    width: 13
-                                    height: 13
+                                    width: 14
+                                    height: 14
                                     anchors.verticalCenter: parent.verticalCenter
                                     source: "icons/fa-pen-white.svg"
                                     fillMode: Image.PreserveAspectFit
@@ -915,7 +1155,7 @@ Rectangle {
                                     color: "#FFFFFF"
                                     font.family: "Segoe UI"
                                     font.bold: true
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                 }
                             }
                             MouseArea {
@@ -929,8 +1169,8 @@ Rectangle {
                         }
 
                         Rectangle {
-                            Layout.preferredWidth: 128
-                            Layout.preferredHeight: 36
+                            Layout.preferredWidth: 140
+                            Layout.preferredHeight: 40
                             radius: 6
                             color: root.locked ? "#94A3B8" : (dashDelMa.pressed ? "#991B1B" : (dashDelMa.containsMouse ? "#B91C1C" : "#DC2626"))
                             opacity: root.locked ? 0.5 : 1.0
@@ -938,8 +1178,8 @@ Rectangle {
                                 anchors.centerIn: parent
                                 spacing: 7
                                 Image {
-                                    width: 13
-                                    height: 13
+                                    width: 14
+                                    height: 14
                                     anchors.verticalCenter: parent.verticalCenter
                                     source: "icons/fa-trash.svg"
                                     fillMode: Image.PreserveAspectFit
@@ -950,7 +1190,7 @@ Rectangle {
                                     color: "#FFFFFF"
                                     font.family: "Segoe UI"
                                     font.bold: true
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                 }
                             }
                             MouseArea {

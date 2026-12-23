@@ -500,6 +500,7 @@ Item {
                         z: 4
                         visible: root.bendListActive
                         bends: root.bendListActive && root.appState ? root.appState.programBends : []
+                        programName: root.appState ? root.appState.activeProgram : ""
                         selectedIndex: root.appState ? root.appState.selectedRunBend : -1
                         metric: root.appState ? root.appState.metricUnits === true : false
                         locked: root.appState ? root.appState.runActive || root.appState.runSimulatedRun

@@ -5,7 +5,14 @@ the active program has no schema 5 CAD export, such as Java app imports.
 
 - Layout: sequence rail on the left (select, drag, edit, delete) and the details
   of the selected bend on the right.
-- Inputs: `bends`, `selectedIndex`, `metric`, `locked`.
+- Rail rows show angle, X, R and tonnage. A bend name shows only when it adds
+  something: the program name in front of it is removed, and plain step markers
+  (`#1`, `Bend 1`, `B1`) are hidden because the badge already has the number.
+  Names that only share a first word, such as `Left Flange` and `Left Lip`, stay whole.
+- The rail footer shows the bend count and the highest tonnage in the program.
+- The top band shows angle, bend width (hidden when unknown), ram load and back
+  gauge speed. The load percentage is of the 25 T machine and can exceed 100%.
+- Inputs: `bends`, `programName`, `selectedIndex`, `metric`, `locked`.
 - Signals: `bendSelected`, `editRequested`, `deleteRequested`, `moveRequested`.
   The list never changes data itself; `RunView.qml` handles the signals.
 - `locked` disables edit, delete and reorder. Selecting stays available and
