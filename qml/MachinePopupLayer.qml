@@ -1569,7 +1569,7 @@ Item {
                     }
                     PopupButton {
                         objectName: "backup-java-import"
-                        text: qsTr("IMPORT FROM JAVA APP")
+                        text: qsTr("IMPORT BACKUP")
                         implicitWidth: 230; implicitHeight: 42; base: popupLayer.blue
                         visible: !backupPopup.showExternal
                         enabled: backupPopup.host !== null

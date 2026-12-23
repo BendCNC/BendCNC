@@ -82,7 +82,7 @@ programming and simulation, and on Android tablets connected to the controller o
   Settings shows the stored offset and **RESET** sets it back to 0 (also at the next HOME).
 - **CAD import** — open `.bend` files from the Fusion add-in; automatic bend sequence,
   orientation and gauging. Search, new folder and rename open the on-screen keyboard.
-- **Import from the Java app** — Backup & Restore > **IMPORT FROM JAVA APP** reads a Java
+- **Import from the Java app** — Backup & Restore > **IMPORT BACKUP** reads a Java
   BendControl backup (`B<date><name>.zip`) and lets you pick programs, punches, dies, materials and
   single bends. Backups are listed from this computer and from USB drives; the press mounts FAT32, exFAT and
   NTFS drives by itself (older SD cards need one step, see `deploy/README.md`). The import only adds

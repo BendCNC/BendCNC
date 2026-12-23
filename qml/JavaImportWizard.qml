@@ -219,7 +219,7 @@ Rectangle {
                 anchors.left: parent.left
                 anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
-                text: qsTr("IMPORT FROM JAVA APP")
+                text: qsTr("IMPORT BACKUP")
                 color: "white"; font.bold: true; font.pixelSize: 17
             }
             Text {
