@@ -250,6 +250,8 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 34
                     color: "#1E232A"
+                    topLeftRadius: 8
+                    topRightRadius: 8
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 10
@@ -362,6 +364,8 @@ Rectangle {
                                 anchors.left: parent.left
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
+                                anchors.topMargin: parent.radius
+                                anchors.bottomMargin: parent.radius
                                 width: 4
                                 color: "#2D83B2"
                             }
@@ -556,6 +560,8 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
                     color: "#1E232A"
+                    topLeftRadius: 8
+                    topRightRadius: 8
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 14
@@ -804,6 +810,8 @@ Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 20
                                 color: "#1E293B"
+                                topLeftRadius: 7
+                                topRightRadius: 7
                                 Text {
                                     anchors.centerIn: parent
                                     renderType: Text.NativeRendering
