@@ -155,6 +155,23 @@ Item {
             compare(state.programs.length, 1)
         }
 
+        // Without a press the app starts with Manual already armed.
+        function test_worksWithoutAPress() {
+            state.offlineSimulationEnabled = true
+            verify(state.manualModeEnabled)
+            let result = state.importJavaBackup(JavaImport.parse(backupFiles()), { "programs:0": true })
+            verify(result.ok, result.reason)
+            compare(state.programs.length, 2)
+        }
+
+        function test_refusedInManualModeWithAPress() {
+            state.machineControl = { manualModeEnabled: true }
+            verify(state.manualModeEnabled)
+            verify(!state.importJavaBackup(JavaImport.parse(backupFiles()), { "programs:0": true }).ok)
+            compare(state.programs.length, 1)
+            state.machineControl = null
+        }
+
         function test_wizardFlow() {
             let backups = 0
             let backupOk = false

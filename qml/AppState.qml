@@ -4267,7 +4267,7 @@ QtObject {
             return programLibraryResult(false, busy)
         if (runProgramEditing)
             return programLibraryResult(false, "Finish editing the program first.")
-        if (manualModeEnabled)
+        if (manualModeEnabled && !offlineSimulationEnabled)
             return programLibraryResult(false, "Leave Manual mode first.")
         var current = javaImportLibrary()
         var change = JavaBackupImport.plan(data, checked || ({}), current)

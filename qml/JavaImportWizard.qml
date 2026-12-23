@@ -435,7 +435,7 @@ Rectangle {
                     wrapMode: Text.WordWrap
                     color: wizard.ink; font.pixelSize: 16
                     text: wizard.outcome && wizard.appState
-                        ? qsTr("Programs: %1  Â·  Single bends: %2  Â·  Tools and materials: %3")
+                        ? qsTr("Programs: %1  ·  Single bends: %2  ·  Tools and materials: %3")
                             .arg(wizard.outcome.programs).arg(wizard.outcome.bends).arg(wizard.outcome.tools)
                           + (wizard.outcome.programs > 0
                              ? "\n" + qsTr("The programs are in the folder \"%1\".").arg(wizard.appState.javaImportFolder) : "")
