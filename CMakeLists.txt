@@ -213,6 +213,7 @@ qt_add_qml_module(prototype
         qml/UserControlView.qml
         qml/MachinePopupLayer.qml
         qml/JavaImportWizard.qml
+        qml/ProgramBendList.qml
         qml/BleedModal.qml
         qml/CadResultModal.qml
         qml/MachineAlarmPopupLayer.qml

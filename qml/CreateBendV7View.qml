@@ -8,7 +8,13 @@ FocusScope {
     property var appState: null
     focus: true
 
+    function showBend(index) {
+        editor.selectedBendIndex = index
+        editor.syncWorkingBends()
+    }
+
     V10.V7CreateBendLeftView {
+        id: editor
         anchors.fill: parent
         appState: root.appState
         focus: true

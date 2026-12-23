@@ -1,4 +1,4 @@
-﻿# BendCNC
+# BendCNC
 
 BendCNC is the operator HMI for the **Titan 25T** CNC hydraulic press brake, written in
 **Qt 6 / QML / C++**. One code base runs on the machine panel (an ARM64 Linux single-board
@@ -39,7 +39,9 @@ programming and simulation, and on Android tablets connected to the controller o
 ## Features
 
 - **Run** — execute programs bend by bend with live ram/back-gauge DRO, tonnage and a 3D
-  simulation of each bend (part, punch, die and back-gauge fingers).
+  simulation of each bend (part, punch, die and back-gauge fingers). Programs without a 3D design,
+  such as Java app imports, show their bend list instead: tap a card to select it, drag the
+  handle to reorder, or use its buttons to edit or delete the bend.
 - **Programs** — library of saved bend programs.
 - **Create bend** — edit bends: angle, material, thickness, flange length, back-gauge position,
   dwell, tonnage.

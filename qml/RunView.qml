@@ -19,6 +19,27 @@ Item {
     // The design lab previews RUN controls without drawing placement/live geometry.
     property bool designerBlankCanvas: false
     property bool sceneInfoActive: false
+    signal editBendRequested(int index)
+    // Only a CAD export with schema 5 can be drawn in 3D. Every other program
+    // (Java imports, manual programs) shows its bend list instead.
+    readonly property bool programHas3D: {
+        if (!appState)
+            return true
+        var cad = String(appState.activeProgramCadPreviewJson || "")
+        return cad.length > 0 && appState.cadExportHeader(cad).schemaV5
+    }
+    readonly property bool bendListActive: !designerBlankCanvas && !programHas3D
+    function confirmDeleteBend(index) {
+        var bend = appState.programBends[index]
+        if (!bend)
+            return
+        appState.showConfirmation("DELETE BEND MOVE",
+            "Delete bend " + (index + 1) + " (" + (bend.name || "Bend") + ") from " + appState.activeProgram + "?",
+            function() {
+                if (appState.programLibraryBusyReason().length > 0 || !appState.removeProgramBend(index))
+                    appState.showAlarm("DELETE BEND MOVE", "The bend was not deleted.")
+            }, null)
+    }
     readonly property var programNameField: programNameEditor
     function beginProgramNameEdit() {
         if (!appState)
@@ -460,7 +481,8 @@ Item {
                         // Popups (WiFi list, logs) sit above the scene; without
                         // this the scene's DragHandlers took the touch scroll.
                         enabled: !(root.appState && root.appState.popupVisible)
-                        active: !root.designerBlankCanvas && appState
+                        // Unloading it also removes the previous program's part.
+                        active: !root.designerBlankCanvas && appState && root.programHas3D
                             && appState.runSceneMode === "LIVE"
                             && appState.runLiveProjectionMode === "ISOMETRIC"
                         source: "LiveScene3D.qml"
@@ -470,6 +492,25 @@ Item {
                         }
                         onStatusChanged: if (status === Loader.Error)
                             console.warn("[live3d] Qt Quick 3D view unavailable; using 2D side view")
+                    }
+                    ProgramBendList {
+                        objectName: "program-bend-list"
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        z: 4
+                        visible: root.bendListActive
+                        bends: root.bendListActive && root.appState ? root.appState.programBends : []
+                        selectedIndex: root.appState ? root.appState.selectedRunBend : -1
+                        metric: root.appState ? root.appState.metricUnits === true : false
+                        locked: root.appState ? root.appState.runActive || root.appState.runSimulatedRun
+                                                || root.appState.runProgramSwitching : true
+                        onBendSelected: function(index) { root.appState.selectRunBend(index) }
+                        onEditRequested: function(index) { root.editBendRequested(index) }
+                        onDeleteRequested: function(index) { root.confirmDeleteBend(index) }
+                        onMoveRequested: function(from, to) {
+                            if (!root.appState.moveProgramBend(from, to))
+                                root.appState.showAlarm("MOVE BEND", "The bend order was not changed.")
+                        }
                     }
                     Rectangle {
                         id: programSwitchOverlay
@@ -520,7 +561,7 @@ Item {
                         onTriggered: {
                             if (root.appState && root.appState.runProgramSwitchPendingIndex < 0
                                     && Date.now() - root.appState.runProgramSwitchStartedMs > 200
-                                    && root.runPreviewFrameReady)
+                                    && (root.runPreviewFrameReady || root.bendListActive))
                                 root.appState.finishRunProgramSwitch("ready")
                         }
                     }

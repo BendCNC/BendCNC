@@ -1081,6 +1081,12 @@ ApplicationWindow {
                                     // PROGRAMS tab: opening a program hands the operator to RUN.
                                     if (item && typeof item.openInRunRequested === "function")
                                         item.openInRunRequested.connect(function() { window.requestTabChange(0) })
+                                    if (item && typeof item.editBendRequested === "function")
+                                        item.editBendRequested.connect(function(index) {
+                                            window.requestTabChange(1)
+                                            if (leftTabLoader.item && typeof leftTabLoader.item.showBend === "function")
+                                                leftTabLoader.item.showBend(index)
+                                        })
                                     if (window.offlineValidation && window.selectedTab === 4
                                             && item && item.hasOwnProperty("liveTuningOpen")
                                             && Qt.application.arguments.indexOf("--open-thc-live-tuning") !== -1)

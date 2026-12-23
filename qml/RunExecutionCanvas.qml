@@ -413,6 +413,9 @@ Rectangle {
     onWidthChanged: requestExecutionPaint()
     onHeightChanged: requestExecutionPaint()
     onVisibleChanged: if (visible) previewCanvas.requestPaint()
+    // The 3D scene releases this hold after its exit animation; if it is
+    // unloaded halfway the clock would stay stopped.
+    onLive3DActiveChanged: if (!live3DActive) simulatedHoldSeconds = 0
     onSceneModeChanged: {
         // LIVE uses a deliberately reduced placement scene. Always rebuild on
         // a mode transition so PLACEMENT never reuses that contour-less frame.

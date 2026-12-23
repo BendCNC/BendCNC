@@ -8660,6 +8660,28 @@ QtObject {
         return true
     }
 
+    function moveProgramBend(from, to) {
+        if (programLibraryBusyReason().length > 0
+                || selectedProgramIndex < 0 || selectedProgramIndex >= programs.length
+                || from < 0 || from >= programBends.length || to < 0 || to >= programBends.length)
+            return false
+        var nextPrograms = programs.slice(0)
+        var program = Object.assign({}, nextPrograms[selectedProgramIndex])
+        var bends = cloneBends(program.bends || [])
+        bends.splice(to, 0, bends.splice(from, 1)[0])
+        for (var bendIndex = 0; bendIndex < bends.length; bendIndex++)
+            bends[bendIndex].seq = bendIndex + 1
+        program.bends = bends
+        program.updatedAt = programTimestamp()
+        nextPrograms[selectedProgramIndex] = program
+        if (storageBackendReady && !persistEntities("programs", nextPrograms))
+            return false
+        programs = nextPrograms
+        selectedRunBend = to
+        syncActiveProgramState()
+        return true
+    }
+
     function removeProgramBend(index) {
         if (selectedProgramIndex < 0 || selectedProgramIndex >= programs.length
                 || index < 0 || index >= programBends.length)
