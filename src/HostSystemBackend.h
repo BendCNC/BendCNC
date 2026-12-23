@@ -38,6 +38,8 @@ class HostSystemBackend final : public QObject
     Q_PROPERTY(qulonglong memoryUsedBytes READ memoryUsedBytes NOTIFY systemMetricsChanged)
     Q_PROPERTY(qulonglong memoryTotalBytes READ memoryTotalBytes NOTIFY systemMetricsChanged)
     Q_PROPERTY(QString applicationVersion READ applicationVersion CONSTANT)
+    // Installed system files version and any pending/failed step; "" off the press.
+    Q_PROPERTY(QString systemVersionText READ systemVersionText NOTIFY updateAvailabilityChanged)
     Q_PROPERTY(bool applicationUpdateAvailable READ applicationUpdateAvailable NOTIFY updateAvailabilityChanged)
     Q_PROPERTY(QString applicationUpdateVersion READ applicationUpdateVersion NOTIFY updateAvailabilityChanged)
     Q_PROPERTY(QString updateCheckError READ updateCheckError NOTIFY updateAvailabilityChanged)
@@ -84,6 +86,7 @@ public:
     qulonglong memoryUsedBytes() const { return m_memoryUsedBytes; }
     qulonglong memoryTotalBytes() const { return m_memoryTotalBytes; }
     QString applicationVersion() const;
+    QString systemVersionText() const;
     bool applicationUpdateAvailable() const { return m_applicationUpdateAvailable; }
     QString applicationUpdateVersion() const { return m_applicationUpdateVersion; }
     QString updateCheckError() const { return m_updateCheckError; }
@@ -210,6 +213,7 @@ private:
     bool readMemoryUsage(quint64 *totalBytes, quint64 *availableBytes) const;
     void setAppUpdateState(const QString &state, const QString &message, double progress = 0.0);
     void handleUpdatesReply(QNetworkReply *reply);
+    void requestSystemUpdate();
     void handlePairingSocket(QTcpSocket *socket);
     QByteArray queuePairingRequest(QTcpSocket *socket, const QByteArray &body, int *status);
     void finishPairingRequest(bool accepted, const QString &reason);
@@ -239,6 +243,8 @@ private:
     QString m_appUpdateMessage;
     double m_appUpdateProgress = 0.0;
     QString m_lastUpdateResult;
+    QTimer *m_systemUpdateTimer = nullptr;
+    int m_systemUpdateAttempts = 0;
 
     bool m_offlineValidation = false;
     QVariantList m_wifiNetworks;

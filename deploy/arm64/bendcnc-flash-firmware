@@ -18,6 +18,15 @@ DFU_VID_PID=2341:0369
 RUNTIME_VID_PID=2341:0069
 SYSFS_ROOT=${BENDCNC_FLASH_SYSFS_ROOT:-/sys}
 DFU_WAIT_SECONDS=${BENDCNC_FLASH_DFU_WAIT_SECONDS:-20}
+# Signed system package shipped in the app bundle (docs/system-update.md). The
+# bundle folder is not trusted: only the signature is.
+SYSTEM_PACKAGE=/data/bendcnc-qt/system-helpers/system-update.tar
+SYSTEM_STATE_DIR=/data/bendcnc-system
+SYSTEM_PUBLIC_KEY='
+-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAGnjLL5jpRNZKG3F5sdg6y9ACHn23HnEYwKjUWicnu3Y=
+-----END PUBLIC KEY-----
+'
 
 # This seam is solely for the isolated Linux test. It requires a copied helper
 # in a fresh /tmp sandbox, so it cannot affect the installed root-owned helper.
@@ -340,6 +349,41 @@ preflight() {
         "$(command -v dfu-util)" "$port" "${serial_short:-unknown}" "$(usb_physical_path_for_port "$port")" "$ORIGINAL_SHA256" "$(sha256sum "$0" | cut -d' ' -f1)"
 }
 
+# This helper is the one root program that app updates already refresh on presses
+# in the field, so it also starts system updates (request "system-update").
+queue_system_update() {
+    systemd-run --quiet --collect --no-block --unit=bendcnc-system-update \
+        --property=Type=oneshot \
+        --property=TimeoutStartSec=5min \
+        /usr/local/sbin/bendcnc-flash-firmware --system-update
+    echo 'QUEUED_SYSTEM_UPDATE=1'
+}
+
+run_system_update() {
+    local work
+    exec 9>"$LOCK_FILE"
+    flock -w 60 9 || { echo 'A firmware flash is active.' >&2; return 75; }
+    work=$(mktemp -d /run/bendcnc-system-update.XXXXXX)
+    # shellcheck disable=SC2064
+    trap "rm -rf '$work'" EXIT
+    [[ $(stat -Lc %s "$SYSTEM_PACKAGE") -le 20971520 ]]
+    # Verify and unpack a root-only copy, never the original file.
+    cp "$SYSTEM_PACKAGE" "$work/package.tar"
+    cp "$SYSTEM_PACKAGE.sig" "$work/package.sig"
+    printf '%s' "$SYSTEM_PUBLIC_KEY" | sed '/^$/d' > "$work/public.pem"
+    if ! openssl pkeyutl -verify -pubin -inkey "$work/public.pem" -rawin \
+        -in "$work/package.tar" -sigfile "$work/package.sig" >/dev/null 2>&1; then
+        mkdir -p "$SYSTEM_STATE_DIR"
+        printf 'STATE=FAILED\nMESSAGE=Invalid system package signature\nUPDATED_UTC=%s\n' \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$SYSTEM_STATE_DIR/status"
+        echo 'Invalid system package signature.' >&2
+        return 1
+    fi
+    mkdir "$work/package"
+    tar --no-same-owner -xf "$work/package.tar" -C "$work/package"
+    bash "$work/package/install.sh"
+}
+
 queue_job() {
     local request_token
     local request_fd
@@ -375,6 +419,10 @@ queue_job() {
     exec {request_fd}<"$REQUEST_FILE"
     rm -f "$REQUEST_FILE"
     request_token=$(tr -d '\r\n' <&"$request_fd")
+    if [[ $request_token == system-update ]]; then
+        queue_system_update
+        return
+    fi
     [[ $request_token =~ ^[a-f0-9]{32}$ ]]
     upload_image="/tmp/bendcnc-firmware-${request_token}.bin"
     upload_manifest="/tmp/bendcnc-firmware-${request_token}.manifest"
@@ -585,6 +633,10 @@ case ${1:-} in
     --queue)
         [[ $(id -u) == 0 || $TEST_MODE == 1 ]]
         queue_job
+        ;;
+    --system-update)
+        [[ $(id -u) == 0 && $# == 1 ]]
+        run_system_update
         ;;
     --execute)
         [[ $(id -u) == 0 || $TEST_MODE == 1 ]]

@@ -72,6 +72,13 @@ HostSystemBackend::HostSystemBackend(bool offlineValidation, QObject *parent)
         m_autoBackupTimer->setInterval(60 * 60 * 1000);
         connect(m_autoBackupTimer, &QTimer::timeout, this, &HostSystemBackend::runAutoBackup);
         m_autoBackupTimer->start();
+
+        // After an app update the deploy replaces the root flasher a few seconds
+        // after this app starts, so the first try waits for it to finish.
+        m_systemUpdateTimer = new QTimer(this);
+        m_systemUpdateTimer->setInterval(45000);
+        connect(m_systemUpdateTimer, &QTimer::timeout, this, &HostSystemBackend::requestSystemUpdate);
+        m_systemUpdateTimer->start();
     }
 
     // Host health is read-only and safe in normal and offline-validation
@@ -98,7 +105,69 @@ const QString kAppUpdateDir = QStringLiteral("/data/bendcnc-updates");
 const QString kAppUpdateFile = QStringLiteral("/data/bendcnc-updates/app-update.tar.zst");
 const QString kAppUpdateStatus = QStringLiteral("/data/bendcnc-updates/status");
 constexpr int kAppUpdateIntervalMs = 6 * 60 * 60 * 1000;
+
+// Signed system package in the app bundle (docs/system-update.md).
+const QString kSystemInstalledVersion = QStringLiteral("/etc/bendcnc/system-version");
+const QString kSystemBundledVersion = QStringLiteral("/data/bendcnc-qt/system-helpers/system-version");
+const QString kSystemStatus = QStringLiteral("/data/bendcnc-system/status");
+const QString kFlasherHelper = QStringLiteral("/usr/local/sbin/bendcnc-flash-firmware");
+const QString kFlasherRequest = QStringLiteral("/tmp/bendcnc-firmware.request");
+constexpr int kSystemUpdateMaxAttempts = 3;
+
+QByteArray readSmallFile(const QString &path)
+{
+    QFile f(path);
+    return f.open(QIODevice::ReadOnly) ? f.read(256 * 1024) : QByteArray();
+}
 } // namespace
+
+QString HostSystemBackend::systemVersionText() const
+{
+    const int bundled = readSmallFile(kSystemBundledVersion).trimmed().toInt();
+    const int installed = readSmallFile(kSystemInstalledVersion).trimmed().toInt();
+    if (bundled <= 0 && installed <= 0)
+        return {};
+    QString text = QString::number(installed);
+    if (installed < bundled) {
+        text += QStringLiteral(" (%1 pending)").arg(bundled);
+        const QList<QByteArray> lines = readSmallFile(kSystemStatus).split('\n');
+        if (lines.contains("STATE=FAILED")) {
+            for (const QByteArray &line : lines) {
+                if (line.startsWith("MESSAGE="))
+                    text += QStringLiteral(" - ") + QString::fromUtf8(line.mid(8));
+            }
+        }
+    }
+    return text;
+}
+
+void HostSystemBackend::requestSystemUpdate()
+{
+    emit updateAvailabilityChanged();
+    const int bundled = readSmallFile(kSystemBundledVersion).trimmed().toInt();
+    const int installed = readSmallFile(kSystemInstalledVersion).trimmed().toInt();
+    if (installed >= bundled || m_systemUpdateAttempts >= kSystemUpdateMaxAttempts) {
+        m_systemUpdateTimer->stop();
+        return;
+    }
+    // Older helpers reject this request; the deploy may still be replacing it.
+    if (m_appUpdateState == QLatin1String("INSTALLING")
+        || !readSmallFile(kFlasherHelper).contains("request_token == system-update"))
+        return;
+    QFile request(kFlasherRequest);
+    if (!request.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+        return; // a firmware flash is being queued
+    request.write("system-update\n");
+    request.close();
+    ++m_systemUpdateAttempts;
+    const CommandResult r = runBounded(QStringLiteral("/usr/bin/sudo"),
+                                       {QStringLiteral("-n"), kFlasherHelper, QStringLiteral("--queue")}, 5000);
+    if (!r.started || r.exitCode != 0)
+        QFile::remove(kFlasherRequest);
+    qInfo().noquote() << "SYSTEM-UPDATE request" << installed << "->" << bundled
+                      << "exit=" + QString::number(r.started ? r.exitCode : -1)
+                      << QString::fromUtf8(r.out + r.err).simplified();
+}
 
 void HostSystemBackend::setAppUpdateState(const QString &state, const QString &message, double progress)
 {

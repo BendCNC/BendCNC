@@ -103,12 +103,17 @@ for f in usr/local/sbin/bendcnc-usb-mount etc/systemd/system/bendcnc-usb-mount@.
     mkdir -p "$CTX/sys/system-helpers/usb-mount/$(dirname "$f")"
     tr -d '\r' < "$HERE/../kiosk-image/rootfs-overlay/$f" > "$CTX/sys/system-helpers/usb-mount/$f"
 done
+# Signed system package, installed by the app after an update (docs/system-update.md).
+bash "$HERE/../system/make-system-update.sh" --check
+cp "$HERE/../system/system-update.tar" "$HERE/../system/system-update.tar.sig" "$CTX/sys/system-helpers/"
+tr -d '\r' < "$HERE/../kiosk-image/rootfs-overlay/etc/bendcnc/system-version" > "$CTX/sys/system-helpers/system-version"
 tar -rf "$OUT/bendcnc-qt-arm64.tar" -C "$CTX/sys" system-helpers
 tar -tf "$OUT/bendcnc-qt-arm64.tar" > "$CTX/list.txt"
 grep -qx prototype "$CTX/list.txt" && grep -q 'assets/Dies/.*\.bcg$' "$CTX/list.txt"
 grep -qx 'sequence-planner/tools/plan_sequence.mjs' "$CTX/list.txt" && grep -qx 'sequence-planner/runtime/node/bin/node' "$CTX/list.txt"
 grep -q '^sequence-planner/runtime/python/shapely/' "$CTX/list.txt"
 grep -qx 'system-helpers/bendcnc-flash-firmware' "$CTX/list.txt"
+grep -qx 'system-helpers/system-update.tar' "$CTX/list.txt" && grep -qx 'system-helpers/system-update.tar.sig' "$CTX/list.txt"
 grep -qx 'system-helpers/install-usb-mount.sh' "$CTX/list.txt" && grep -qx 'system-helpers/usb-mount/usr/local/sbin/bendcnc-usb-mount' "$CTX/list.txt"
 # bendcnc-deploy-kiosk rejects anything that is not a regular file or directory.
 ! tar -tvf "$OUT/bendcnc-qt-arm64.tar" | grep -qv '^[-d]' || { echo "bundle contains links/special files" >&2; exit 1; }

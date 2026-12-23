@@ -6,6 +6,17 @@ if (( EUID != 0 )); then
     exit 77
 fi
 
+# SD images before 26.12.20.1 never refresh the firmware flasher, but their deploy
+# runs this script as root when the Press USB cable is unplugged. Use that to give
+# them the flasher that can install system updates (docs/system-update.md).
+flasher="$(cd "$(dirname "$0")" && pwd)/system-helpers/bendcnc-flash-firmware"
+installed=/usr/local/sbin/bendcnc-flash-firmware
+if [[ -f "$flasher" ]] && bash -n "$flasher" && ! cmp -s "$flasher" "$installed"; then
+    if install -o root -g root -m 0755 "$flasher" "$installed.new" && mv -f "$installed.new" "$installed"; then
+        echo "FLASHER-HELPER-UPDATED"
+    fi
+fi
+
 controller=fd8c0000.usb
 driver=/sys/bus/platform/drivers/ohci-platform
 

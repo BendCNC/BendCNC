@@ -18,6 +18,9 @@ Firmware.
   (Orange Pi registration), not in the helper.
 - Preflight reports the detected `PRESS_SERIAL_SHORT`.
 
+The same helper starts signed system updates (`system-update` request); see
+`docs/system-update.md`.
+
 ## Delivery
 
 The app bundle ships `system-helpers/bendcnc-flash-firmware`. Since 2026-12-20,

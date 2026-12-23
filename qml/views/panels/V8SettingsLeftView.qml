@@ -1109,6 +1109,7 @@ Item {
                                         Layout.fillWidth: true
                                         readonly property var hs: updateChannelBox.hs
                                         text: qsTr("Installed: %1").arg(root.appState && root.appState.applicationVersion ? root.appState.applicationVersion : "--")
+                                            + (hs && String(hs.systemVersionText || "").length > 0 ? "\n" + qsTr("System: %1").arg(hs.systemVersionText) : "")
                                             + (hs && hs.applicationUpdateAvailable ? "  \u2192  " + qsTr("Available: %1").arg(hs.applicationUpdateVersion) : "")
                                             + (hs && String(hs.updateCheckError || "").length > 0 ? "\n" + hs.updateCheckError : "")
                                         font.pixelSize: 11
