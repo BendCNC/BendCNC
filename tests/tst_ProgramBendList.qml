@@ -103,6 +103,18 @@ Item {
             compare(list().tonnageLevel(data.tons), data.level)
         }
 
+        function test_name_parts_data() {
+            return [ { tag: "part number", value: "4 Way Die (0.630in) + Riser [LS-4387]", title: "4 Way Die (0.630in) + Riser", detail: "LS-4387" },
+                     { tag: "grade", value: "Hot Rolled Steel (e.g. A36)", title: "Hot Rolled Steel", detail: "e.g. A36" },
+                     { tag: "plain", value: "4 Way Die (0.630in)", title: "4 Way Die (0.630in)", detail: "" },
+                     { tag: "missing", value: undefined, title: "Die", detail: "" } ]
+        }
+        function test_name_parts(data) {
+            var parts = list().nameParts(data.value, "Die")
+            compare(parts.title, data.title)
+            compare(parts.detail, data.detail)
+        }
+
         function test_delete_asks_first() {
             tryVerify(function() { return findChild(list(), "program-bend-delete-0") !== null })
             mouseClick(findChild(list(), "program-bend-delete-0"))

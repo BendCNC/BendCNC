@@ -91,53 +91,75 @@ Rectangle {
     }
     onSelectedIndexChanged: Qt.callLater(showSelected)
 
-    component SolidChip: Rectangle {
-        id: sc
-        property string prefix: ""
-        property string label: ""
-        property color bg: "#2D83B2"
-        property bool mono: false
-        property bool centered: false
-        property int h: 26
-        property int px: 11
-        Layout.preferredHeight: h
-        radius: 5
-        color: bg
+    // Splits "Name [part]" or "Name (e.g. grade)" into a title and a detail line.
+    function nameParts(value, fallback) {
+        var full = textValue(value, fallback)
+        var match = /^(.*\S)\s*(?:\[([^\]]+)\]|\((e\.g\.[^)]*)\))\s*$/.exec(full)
+        return match ? { title: match[1], detail: match[2] || match[3] } : { title: full, detail: "" }
+    }
 
-        RowLayout {
+    component InfoTile: Rectangle {
+        id: tile
+        property string caption: ""
+        property string title: ""
+        property string detail: ""
+        property color accent: "#2D83B2"
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: 48
+        radius: 7
+        color: "#F8FAFC"
+        border.color: "#CBD5E1"
+        border.width: 1
+
+        Rectangle {
+            x: 7
+            y: 8
+            width: 4
+            height: parent.height - 16
+            radius: 2
+            color: tile.accent
+        }
+        ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: 7
-            anchors.rightMargin: 7
-            spacing: 5
-
-            Rectangle {
-                visible: sc.prefix.length > 0
-                Layout.preferredHeight: sc.h - 8
-                implicitWidth: pfxTxt.implicitWidth + 8
-                radius: 3
-                color: "#33000000"
+            anchors.leftMargin: 18
+            anchors.rightMargin: 8
+            anchors.topMargin: 6
+            anchors.bottomMargin: 6
+            spacing: 1
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
                 Text {
-                    id: pfxTxt
-                    anchors.centerIn: parent
                     renderType: Text.NativeRendering
-                    text: sc.prefix
-                    color: "#F8FAFC"
+                    text: tile.caption
+                    color: tile.accent
                     font.family: "Segoe UI"
                     font.bold: true
                     font.pixelSize: 9
                 }
+                Text {
+                    Layout.fillWidth: true
+                    renderType: Text.NativeRendering
+                    text: tile.detail
+                    color: "#64748B"
+                    font.family: "Consolas"
+                    font.bold: true
+                    font.pixelSize: 10
+                    horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
+                }
             }
-
             Text {
                 Layout.fillWidth: true
                 renderType: Text.NativeRendering
-                text: sc.label
-                color: "#FFFFFF"
-                font.family: sc.mono ? "Consolas" : "Segoe UI"
+                text: tile.title
+                color: "#0F172A"
+                font.family: "Segoe UI"
                 font.bold: true
-                font.pixelSize: sc.px
-                horizontalAlignment: sc.centered ? Text.AlignHCenter : Text.AlignLeft
-                verticalAlignment: Text.AlignVCenter
+                font.pixelSize: 13
+                fontSizeMode: Text.HorizontalFit
+                minimumPixelSize: 10
                 elide: Text.ElideRight
             }
         }
@@ -750,47 +772,20 @@ Rectangle {
                         }
                     }
 
-                    // Full-Width Untruncated Solid Tooling & Material Bars
-                    ColumnLayout {
+                    // Tooling and material, two tiles per row
+                    GridLayout {
+                        id: setupGrid
+                        readonly property var punch: root.nameParts(root.selBend.punch, "Punch")
+                        readonly property var die: root.nameParts(root.selBend.die, "Die")
+                        readonly property var material: root.nameParts(root.selBend.material, "Material")
                         Layout.fillWidth: true
-                        spacing: 5
-                        SolidChip {
-                            Layout.fillWidth: true
-                            h: 27
-                            px: 11
-                            bg: "#B91C1C"
-                            prefix: qsTr("PUNCH")
-                            label: root.textValue(root.selBend.punch, "Punch")
-                        }
-                        SolidChip {
-                            Layout.fillWidth: true
-                            h: 27
-                            px: 11
-                            bg: "#2D83B2"
-                            prefix: qsTr("DIE")
-                            label: root.textValue(root.selBend.die, "Die")
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
-                            SolidChip {
-                                Layout.preferredWidth: 96
-                                h: 26
-                                px: 11
-                                bg: "#1E293B"
-                                prefix: "t"
-                                mono: true
-                                label: root.thickText(root.selBend.thickness)
-                            }
-                            SolidChip {
-                                Layout.fillWidth: true
-                                h: 26
-                                px: 11
-                                bg: "#15803D"
-                                prefix: qsTr("MAT")
-                                label: root.textValue(root.selBend.material, "Material")
-                            }
-                        }
+                        columns: 2
+                        columnSpacing: 8
+                        rowSpacing: 6
+                        InfoTile { caption: qsTr("PUNCH"); title: setupGrid.punch.title; detail: setupGrid.punch.detail; accent: "#B91C1C" }
+                        InfoTile { caption: qsTr("DIE"); title: setupGrid.die.title; detail: setupGrid.die.detail; accent: "#2D83B2" }
+                        InfoTile { caption: qsTr("MATERIAL"); title: setupGrid.material.title; detail: setupGrid.material.detail; accent: "#15803D" }
+                        InfoTile { caption: qsTr("THICKNESS"); title: root.thickText(root.selBend.thickness); accent: "#1E293B" }
                     }
 
                     // Large Backgauge Finger Lower Edge X & R DRO
