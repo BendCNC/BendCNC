@@ -103,37 +103,25 @@ Rectangle {
         property string caption: ""
         property string title: ""
         property string detail: ""
-        property color accent: "#2D83B2"
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        Layout.preferredHeight: 48
-        radius: 7
-        color: "#F8FAFC"
-        border.color: "#CBD5E1"
-        border.width: 1
+        Layout.preferredHeight: 46
+        radius: 6
 
-        Rectangle {
-            x: 7
-            y: 8
-            width: 4
-            height: parent.height - 16
-            radius: 2
-            color: tile.accent
-        }
         ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: 18
-            anchors.rightMargin: 8
-            anchors.topMargin: 6
-            anchors.bottomMargin: 6
-            spacing: 1
+            anchors.leftMargin: 9
+            anchors.rightMargin: 9
+            anchors.topMargin: 5
+            anchors.bottomMargin: 5
+            spacing: 0
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
                 Text {
                     renderType: Text.NativeRendering
                     text: tile.caption
-                    color: tile.accent
+                    color: "#FFFFFF"
                     font.family: "Segoe UI"
                     font.bold: true
                     font.pixelSize: 9
@@ -142,7 +130,7 @@ Rectangle {
                     Layout.fillWidth: true
                     renderType: Text.NativeRendering
                     text: tile.detail
-                    color: "#64748B"
+                    color: "#FFFFFF"
                     font.family: "Consolas"
                     font.bold: true
                     font.pixelSize: 10
@@ -154,10 +142,10 @@ Rectangle {
                 Layout.fillWidth: true
                 renderType: Text.NativeRendering
                 text: tile.title
-                color: "#0F172A"
+                color: "#FFFFFF"
                 font.family: "Segoe UI"
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: 15
                 fontSizeMode: Text.HorizontalFit
                 minimumPixelSize: 10
                 elide: Text.ElideRight
@@ -772,20 +760,32 @@ Rectangle {
                         }
                     }
 
-                    // Tooling and material, two tiles per row
-                    GridLayout {
+                    // Tooling and material, two solid tiles per row
+                    ColumnLayout {
                         id: setupGrid
                         readonly property var punch: root.nameParts(root.selBend.punch, "Punch")
                         readonly property var die: root.nameParts(root.selBend.die, "Die")
                         readonly property var material: root.nameParts(root.selBend.material, "Material")
                         Layout.fillWidth: true
-                        columns: 2
-                        columnSpacing: 8
-                        rowSpacing: 6
-                        InfoTile { caption: qsTr("PUNCH"); title: setupGrid.punch.title; detail: setupGrid.punch.detail; accent: "#B91C1C" }
-                        InfoTile { caption: qsTr("DIE"); title: setupGrid.die.title; detail: setupGrid.die.detail; accent: "#2D83B2" }
-                        InfoTile { caption: qsTr("MATERIAL"); title: setupGrid.material.title; detail: setupGrid.material.detail; accent: "#15803D" }
-                        InfoTile { caption: qsTr("THICKNESS"); title: root.thickText(root.selBend.thickness); accent: "#1E293B" }
+                        spacing: 5
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+                            InfoTile { caption: qsTr("PUNCH"); title: setupGrid.punch.title; detail: setupGrid.punch.detail; color: "#B91C1C" }
+                            InfoTile { caption: qsTr("DIE"); title: setupGrid.die.title; detail: setupGrid.die.detail; color: "#2D83B2" }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+                            InfoTile { caption: qsTr("MATERIAL"); title: setupGrid.material.title; detail: setupGrid.material.detail; color: "#15803D" }
+                            InfoTile {
+                                Layout.fillWidth: false
+                                Layout.preferredWidth: 104
+                                caption: qsTr("THICKNESS")
+                                title: root.thickText(root.selBend.thickness)
+                                color: "#1E293B"
+                            }
+                        }
                     }
 
                     // Large Backgauge Finger Lower Edge X & R DRO
