@@ -35,6 +35,10 @@ State is kept in `/data/bendcnc-system`:
 
 The version stamp is written last, so a partial update is never reported as installed.
 
+The persistent root is writable only during the update. Replaced files stay cached by
+the overlay and block the read-only remount, so `install.sh` drops that cache and
+retries. If it still fails, the journal shows a warning and the next restart fixes it.
+
 ## Signature
 
 The public key is in `deploy/arm64/bendcnc-flash-firmware`. The private key is

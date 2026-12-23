@@ -32,6 +32,8 @@ version_in() {
 }
 
 put() { # source root path mode
+    # Replacing an identical file would only leave a deleted copy in use.
+    if cmp -s "$1" "$2/$3" && [[ $(stat -c %a "$2/$3") == "${4#0}" ]]; then return 0; fi
     mkdir -p "$(dirname "$2/$3")"
     install -o root -g root -m "$4" "$1" "$2/$3.new"
     cmp "$1" "$2/$3.new"
@@ -39,8 +41,14 @@ put() { # source root path mode
 }
 
 writable() { [[ -z $PERSIST ]] || mount -o remount,rw "$PERSIST"; }
-readonly_again() {
-    [[ -z $PERSIST ]] || mount -o remount,ro "$PERSIST" || echo "WARNING: $PERSIST is still writable" >&2
+readonly_again() { # [quiet]
+    [[ -n $PERSIST ]] || return 0
+    if mount -o remount,ro "$PERSIST" 2>/dev/null; then return 0; fi
+    # The overlay keeps the replaced files in its cache, which blocks the remount.
+    sync
+    echo 2 > /proc/sys/vm/drop_caches || true
+    if mount -o remount,ro "$PERSIST" 2>/dev/null; then return 0; fi
+    [[ ${1:-} == quiet ]] || echo "WARNING: $PERSIST stays writable until the next restart" >&2
 }
 
 restore() { # put the originals back and close the transaction
@@ -131,7 +139,7 @@ if (( $(version_in "$PERSIST") < NEW )); then
     rm -rf "$STATE/previous"
     mv "$OPEN" "$STATE/previous"
     sync -f "$STATE"
-    readonly_again
+    readonly_again quiet
 fi
 
 STEP=live
@@ -140,6 +148,8 @@ if [[ -n $PERSIST ]]; then
         put "$PKG/files/$path" "" "$path" "$mode"
     done < "$PKG/files.list"
 fi
+# Again: the running system may have been using the replaced files until now.
+readonly_again
 systemctl daemon-reload
 udevadm control --reload
 # Drives that are already plugged in.

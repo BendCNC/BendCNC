@@ -29,6 +29,14 @@ ok backup-kept       "grep -q 'old flasher' $S/previous/files/$FL && [[ ! -e $S/
 bash /pkg2/install.sh; ok repeat "[[ $? == 0 ]] && installed && is_ro"
 rm /etc/bendcnc/system-version; bash /pkg2/install.sh; ok live-only "installed"
 
+# Like the press: the running system is an overlay that already used the old files.
+reset 80M; mkdir -p /rw; mount -t tmpfs t /rw; mkdir /rw/u /rw/w
+mount -t overlay o -o lowerdir=$L/usr/local/sbin,upperdir=/rw/u,workdir=/rw/w /usr/local/sbin
+cat /usr/local/sbin/bendcnc-* >/dev/null
+out=$(bash /pkg2/install.sh 2>&1); rc=$?; echo "$out"
+ok overlay-readonly  "[[ $rc == 0 ]] && installed && is_ro && ! grep -q WARNING <<<\"\$out\""
+umount /usr/local/sbin; umount /rw
+
 # A file fails half way (its target name is taken by a directory).
 reset 80M; mount -o remount,rw $L; mkdir -p $L/etc/udev/rules.d/99-bendcnc-usb-mount.rules.new/x; mount -o remount,ro $L
 bash /pkg2/install.sh; rc=$?
