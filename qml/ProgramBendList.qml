@@ -369,17 +369,6 @@ Rectangle {
                             border.color: sr.sel ? "#2D83B2" : "#CBD5E1"
                             border.width: sr.sel ? 2 : 1
 
-                            Rectangle {
-                                visible: sr.sel
-                                anchors.left: parent.left
-                                anchors.top: parent.top
-                                anchors.bottom: parent.bottom
-                                anchors.topMargin: parent.radius
-                                anchors.bottomMargin: parent.radius
-                                width: 4
-                                color: "#2D83B2"
-                            }
-
                             MouseArea {
                                 id: srHover
                                 anchors.fill: parent
